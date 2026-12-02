@@ -23,9 +23,16 @@ PGDATA="${PGDATA:-/var/lib/postgresql/data}"
 INIT_ONLY=0
 if [ "${1:-}" = "--init-only" ]; then INIT_ONLY=1; fi
 
+# FORCE_INIT=1 : force une NOUVELLE base backup meme si un cluster existe deja
+# dans PGDATA. Utilise par la REJONCTION : on reconstruit sur place dans le
+# volume EXISTANT (donc toujours gere par Docker Compose) au lieu de le
+# supprimer puis de le recreer via `docker run` (ce qui en ferait un volume
+# "orphelin" que `docker compose down -v` ne nettoierait plus).
+FORCE_INIT="${FORCE_INIT:-0}"
+
 export PGPASSWORD="$REPL_PASS"
 
-if [ ! -s "$PGDATA/PG_VERSION" ]; then
+if [ ! -s "$PGDATA/PG_VERSION" ] || [ "$FORCE_INIT" = "1" ]; then
   echo "[standby] attente du primaire ${PRIMARY_HOST}:${PRIMARY_PORT} ..."
   until pg_isready -h "$PRIMARY_HOST" -p "$PRIMARY_PORT" -U "$REPL_USER" >/dev/null 2>&1; do
     sleep 2

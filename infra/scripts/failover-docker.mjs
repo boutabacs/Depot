@@ -95,6 +95,19 @@ function psqlOn(svc, sql) {
   };
 }
 
+// IP d'un service sur le reseau Docker (nom de conteneur : depot-<svc>-1).
+// On re-pointe HAProxy par IP : c'est fiable et n'exige aucune resolution DNS.
+function inspectIp(svc) {
+  const r = docker([
+    "inspect",
+    "-f",
+    "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
+    `${PROJECT}-${svc}-1`,
+  ]);
+  const ip = (r.stdout || "").trim().split(/\s+/).filter(Boolean)[0];
+  return ip || null;
+}
+
 // Une commande sur le socket d'administration HAProxy.
 function haproxyCmd(command) {
   return new Promise((resolve, reject) => {
@@ -122,6 +135,26 @@ function haproxyCmd(command) {
     sock.on("error", (err) => done(err));
     sock.on("close", () => done(null, data.trim()));
   });
+}
+
+// Verifie que l'endpoint virtuel (lb:6432) accepte bien des connexions.
+// C'est ce que voient reellement les applications.
+function lbAccepts() {
+  const r = docker([
+    "run",
+    "--rm",
+    "--network",
+    NETWORK,
+    "postgres:15",
+    "pg_isready",
+    "-h",
+    "lb",
+    "-p",
+    "6432",
+    "-t",
+    "3",
+  ]);
+  return r.status === 0 && /accepting/i.test(r.stdout || "");
 }
 
 // ----- commandes ------------------------------------------------------------
@@ -200,22 +233,24 @@ const commands = {
     console.log("[3/5] promote termine (accepte desormais les ecritures)");
 
     // 4. REPOINT HAProxy ----------------------------------------------------
+    // On re-pointe par IP (resolution garantie) puis on force l'etat "ready"
+    // pour lever un eventuel "MAINT (resolution)" residuel.
     console.log(
-      `[4/5] repoint HAProxy ${HAPROXY_BACKEND}/${HAPROXY_SERVER} -> ${standby}:5432`,
+      `[4/5] repoint HAProxy ${HAPROXY_BACKEND}/${HAPROXY_SERVER} -> ${standby}`,
     );
     try {
-      const out = await haproxyCmd(
-        `set server ${HAPROXY_BACKEND}/${HAPROXY_SERVER} addr ${standby} port 5432`,
-      );
-      console.log("[4/5] repoint haproxy: " + (out || "ok"));
+      const ip = inspectIp(standby);
+      if (!ip) throw new Error(`IP de ${standby} introuvable`);
+      const target = `${HAPROXY_BACKEND}/${HAPROXY_SERVER}`;
+      const out = await haproxyCmd(`set server ${target} addr ${ip} port 5432`);
+      await haproxyCmd(`set server ${target} state ready`);
+      console.log(`[4/5] repoint haproxy -> ${ip} : ` + (out || "ok"));
     } catch (err) {
-      console.log(
-        "[4/5] repoint WARNING: socket HAProxy injoignable (" +
+      throw new Error(
+        "repoint HAProxy impossible (" +
           err.message +
-          ")",
-      );
-      console.log(
-        "       repointez db_active manuellement dans docker/haproxy/haproxy.cfg",
+          "). Verifiez que le conteneur lb a bien demarre AVANT l'arret du " +
+          "primaire : sinon HAProxy n'a aucune adresse a deplacer.",
       );
     }
 
@@ -223,8 +258,21 @@ const commands = {
     if (psqlOn(standby, "SELECT 1;").out !== "1") {
       throw new Error("le nouveau primaire n'accepte pas les requetes");
     }
+    // Verification END-TO-END : c'est l'endpoint virtuel que voient les applis.
+    let lbOk = false;
+    for (let i = 0; i < 15; i++) {
+      if (lbAccepts()) {
+        lbOk = true;
+        break;
+      }
+      await sleep(1000);
+    }
+    if (!lbOk)
+      throw new Error(
+        "l'endpoint virtuel lb:6432 ne route pas encore vers le nouveau primaire",
+      );
     const rto = ((Date.now() - t0) / 1000).toFixed(2);
-    console.log(`[5/5] verify  nouveau primaire OK : ${standby}`);
+    console.log(`[5/5] verify  nouveau primaire OK : ${standby} (via lb:6432)`);
     console.log(
       `\n=== FAILOVER COMPLETE === RTO=${rto}s, RPO=0 (si synchrone) ===`,
     );
@@ -248,10 +296,14 @@ const commands = {
       `[rejoin] primaire courant=${primary}  a reconstruire=${exPrimary}`,
     );
 
-    // 1. Arreter et vider le noeud a reconstruire.
-    compose(["stop", exPrimary]);
-    console.log(`[rejoin] suppression du volume ${volumeOf(exPrimary)}`);
-    docker(["volume", "rm", volumeOf(exPrimary)]);
+    // 1. Stopper ET SUPPRIMER le conteneur, MAIS CONSERVER le volume.
+    //    On ne fait PAS `docker volume rm` : le volume serait recree par le
+    //    conteneur jetable `docker run`, qui ne pose AUCUN label Docker Compose
+    //    -> il deviendrait "orphelin" et `docker compose down -v` le sauterait,
+    //    laissant d'anciennes donnees (=> standby residuel / split-brain).
+    //    A la place, on force une nouvelle base backup DANS le volume existant
+    //    (FORCE_INIT=1 vide et reconstruit PGDATA sur place).
+    compose(["rm", "-sf", exPrimary]);
 
     // 2. (Re)creer le slot de replication sur le primaire courant.
     psqlOn(
@@ -283,6 +335,8 @@ const commands = {
         "SLOT=depot_standby",
         "-e",
         "PGDATA=/var/lib/postgresql/data",
+        "-e",
+        "FORCE_INIT=1",
         "-v",
         `${volumeOf(exPrimary)}:/var/lib/postgresql/data`,
         IMAGE_STANDBY,
