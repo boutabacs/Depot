@@ -1,0 +1,8 @@
+# Contexte de build du service "web" (racine du dépôt)
+**/node_modules
+**/dist
+.git
+runtime
+infra/bin
+infra/scripts
+*.log

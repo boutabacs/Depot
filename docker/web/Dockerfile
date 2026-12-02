@@ -1,0 +1,32 @@
+# =============================================================================
+#  Image "web" : compile les DEUX frontends (Vite) puis les sert via nginx.
+#  Contexte de build = racine du dépôt (accès à front-end/ et dashboard/).
+# =============================================================================
+
+# ---- Étape 1 : build des frontends -----------------------------------------
+FROM node:20-slim AS build
+WORKDIR /src
+
+# Vite fige VITE_API_URL au moment du build -> doit pointer vers le LB public.
+ARG VITE_API_URL=http://localhost:8080/api/v1
+
+COPY front-end/package.json front-end/package-lock.json front-end/
+RUN cd front-end && npm ci
+
+COPY dashboard/package.json dashboard/package-lock.json dashboard/
+RUN cd dashboard && npm ci
+
+COPY front-end front-end
+COPY dashboard dashboard
+
+RUN cd front-end && VITE_API_URL="$VITE_API_URL" npm run build \
+ && cd ../dashboard && VITE_API_URL="$VITE_API_URL" npm run build
+
+# ---- Étape 2 : nginx + fichiers statiques ----------------------------------
+FROM nginx:1.27-alpine
+
+COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/front-end/dist  /usr/share/nginx/html/shop
+COPY --from=build /src/dashboard/dist  /usr/share/nginx/html/admin
+
+EXPOSE 80 8081

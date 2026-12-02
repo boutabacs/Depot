@@ -1,0 +1,134 @@
+# =============================================================================
+#  DEPOT Store - architecture multi-niveaux sous Docker
+#
+#   Tier 1 (frontend) : web                    -> nginx (boutique :80, admin :8081)
+#   Tier 3 (load bal.) : lb                    -> haproxy (API :8080, stats :8404,
+#                                                        endpoint DB virtuel :6432)
+#   Tier 2 (app)      : app-1 / app-2          -> backend Node (sans état)
+#   Tier 4 (données)  : db-primary/db-standby  -> PostgreSQL + réplication streaming
+#
+#   Réseaux :  net_edge = navigateur <-> web/lb ;  net_back = lb <-> apps <-> db
+#              => les instances applicatives et la base ne sont PAS exposées à l'extérieur.
+#
+#   Démarrage :  docker compose up -d --build
+#   Frontends :  http://localhost/          (boutique)
+#                http://localhost:8081/     (dashboard admin)
+#   API (LB)  :  http://localhost:8080/api/v1/...
+#   Stats LB  :  http://localhost:8404/     (admin / depotstats)
+# =============================================================================
+name: depot
+
+# --- variables d'environnement communes aux deux instances applicatives -------
+x-app-env: &app_env
+  PORT: "5000"
+  DATABASE_URL: postgres://depot:depot@lb:6432/depot
+  PG_POOL_MAX: "10"
+  PASS_SEC: depot-enc-key-CHANGE-ME
+  JWT_SEC: depot-jwt-secret-CHANGE-ME
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_replace_me}
+
+services:
+  # ----- Tier 1 : frontends servis par nginx ---------------------------------
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8080/api/v1
+    image: depot/web:latest
+    ports:
+      - "80:80" # boutique
+      - "8081:8081" # dashboard admin
+    networks: [net_edge]
+    restart: unless-stopped
+
+  # ----- Tier 3 : load balancer ----------------------------------------------
+  lb:
+    image: haproxy:2.9-alpine
+    volumes:
+      - ./docker/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "8080:8080" # API publique (seul point d'entrée des frontends)
+      - "8404:8404" # page de statistiques (admin:depotstats)
+      - "6432:6432" # endpoint DB virtuel (failover-safe)
+      - "9999:9999" # socket d'administration (repointage au failover)
+    networks: [net_edge, net_back]
+    restart: unless-stopped
+
+  # ----- Tier 2 : instances applicatives (identiques, sans état) -------------
+  app-1:
+    build: ./back-end
+    image: depot/app:latest
+    environment:
+      <<: *app_env
+      INSTANCE_ID: app-1
+    networks: [net_back]
+    restart: unless-stopped
+
+  app-2:
+    build: ./back-end
+    image: depot/app:latest
+    environment:
+      <<: *app_env
+      INSTANCE_ID: app-2
+    networks: [net_back]
+    restart: unless-stopped
+
+  # ----- Tier 4 : PostgreSQL primaire + réplica ------------------------------
+  db-primary:
+    image: postgres:15
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - hot_standby=on
+      - -c
+      - listen_addresses=*
+      - -c
+      - hba_file=/etc/depot/pg_hba.conf
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: depot
+    volumes:
+      - db-primary-data:/var/lib/postgresql/data
+      - ./docker/db/pg_hba.conf:/etc/depot/pg_hba.conf:ro
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/pg/schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d depot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [net_back]
+    restart: unless-stopped
+
+  db-standby:
+    build: ./docker/db/standby
+    image: depot/db-standby:latest
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      PRIMARY_HOST: db-primary
+      PRIMARY_PORT: "5432"
+      REPL_USER: replicator
+      REPL_PASS: repl_pass
+      SLOT: depot_standby
+    volumes:
+      - db-standby-data:/var/lib/postgresql/data
+      - ./docker/db/pg_hba.conf:/etc/depot/pg_hba.conf:ro
+    depends_on:
+      db-primary:
+        condition: service_healthy
+    networks: [net_back]
+    restart: unless-stopped
+
+networks:
+  net_edge: # exposee (web + lb)
+  net_back: # interne (lb + apps + db)
+
+volumes:
+  db-primary-data:
+  db-standby-data:
