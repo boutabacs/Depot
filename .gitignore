@@ -1,0 +1,14 @@
+# Runtime data (PostgreSQL data dirs, logs, pid files) - never commit
+runtime/
+logs/
+*.log
+*.pid
+
+# Downloaded infrastructure binaries (nginx, haproxy, ...)
+infra/bin/
+
+# Local env / secrets
+# (front-end/.env and dashboard/.env only hold the public API URL + publishable
+#  Stripe key, so they stay tracked; the backend secrets do not.)
+back-end/.env
+.env.local
