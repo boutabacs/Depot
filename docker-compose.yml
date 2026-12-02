@@ -44,7 +44,9 @@ services:
 
   # ----- Tier 3 : load balancer ----------------------------------------------
   lb:
-    image: haproxy:2.9-alpine
+    # Variante Debian (et non -alpine) : la variante alpine du moteur Docker
+    # de cette machine produit un "exec format error" (couche corrompue).
+    image: haproxy:2.9
     volumes:
       - ./docker/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
@@ -96,8 +98,13 @@ services:
     volumes:
       - db-primary-data:/var/lib/postgresql/data
       - ./docker/db/pg_hba.conf:/etc/depot/pg_hba.conf:ro
-      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+      # Chaque script est monte individuellement (dans l'ordre 01 -> 03).
+      # On evite de monter le dossier complet en :ro, car ajouter un montage
+      # de fichier DANS un dossier deja monte en lecture seule echoue sous Docker
+      # Desktop / Windows ("read-only file system").
+      - ./docker/db/init/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
       - ./infra/pg/schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+      - ./docker/db/init/03-grants.sql:/docker-entrypoint-initdb.d/03-grants.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d depot"]
       interval: 5s

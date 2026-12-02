@@ -23,7 +23,9 @@ RUN cd front-end && VITE_API_URL="$VITE_API_URL" npm run build \
  && cd ../dashboard && VITE_API_URL="$VITE_API_URL" npm run build
 
 # ---- Étape 2 : nginx + fichiers statiques ----------------------------------
-FROM nginx:1.27-alpine
+# Variante Debian (pas -alpine) : la variante alpine est inexploitable sur ce
+# moteur Docker ("exec format error", couche corrompue).
+FROM nginx:1.27
 
 COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/front-end/dist  /usr/share/nginx/html/shop
