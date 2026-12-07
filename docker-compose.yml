@@ -34,7 +34,8 @@ services:
       context: .
       dockerfile: docker/web/Dockerfile
       args:
-        VITE_API_URL: http://localhost:8080/api/v1
+        # Relatif : nginx (vhost 80 et 8081) relaie /api/ et /health vers lb:8080.
+        VITE_API_URL: /api/v1
     image: depot/web:latest
     ports:
       - "80:80" # boutique

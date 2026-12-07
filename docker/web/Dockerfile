@@ -7,8 +7,11 @@
 FROM node:20-slim AS build
 WORKDIR /src
 
-# Vite fige VITE_API_URL au moment du build -> doit pointer vers le LB public.
-ARG VITE_API_URL=http://localhost:8080/api/v1
+# Vite fige VITE_API_URL au moment du build. On utilise un chemin RELATIF :
+# nginx relaie /api/ vers le load balancer (lb:8080). Le meme bundle fonctionne
+# donc depuis n'importe quelle machine (http://localhost, http://192.168.x.x...)
+# sans recompilation ni dependance a une adresse IP particuliere.
+ARG VITE_API_URL=/api/v1
 
 COPY front-end/package.json front-end/package-lock.json front-end/
 RUN cd front-end && npm ci

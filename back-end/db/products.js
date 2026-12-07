@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { query } = require("../config/db");
+const { query, withTransaction } = require("../config/db");
 
 const newId = () => crypto.randomBytes(12).toString("hex");
 
@@ -101,9 +101,54 @@ async function updateProduct(id, data) {
   return rows[0] || null;
 }
 
+// Suppression d'un produit.
+//
+// Regle : le produit n'est supprimable que si TOUTES les commandes qui le
+// referencent sont annulees. Une annulation a deja restitue le stock
+// (reservation passee en 'released', "available" re-incremente), donc ces
+// commandes ne portent plus qu'un historique. On les supprime avec le produit
+// dans une meme transaction (order_items et stock_reservations suivent via
+// ON DELETE CASCADE), afin de satisfaire la contrainte de cle etrangere
+// order_items_product_id_fkey sans laisser de commande vide.
+//
+// Des qu'une commande non annulee (pending/validated/delivered...) reference
+// le produit, on refuse en 409 : supprimer le produit effacerait l'historique
+// d'une vente reelle.
 async function removeProduct(id) {
-  const res = await query(`DELETE FROM products WHERE id = $1`, [id]);
-  return res.rowCount > 0;
+  return withTransaction(async (client) => {
+    const exists = await client.query(`SELECT 1 FROM products WHERE id = $1`, [id]);
+    if (exists.rowCount === 0) return false;
+
+    const refs = await client.query(
+      `SELECT DISTINCT o.id, o.status
+         FROM orders o
+        WHERE EXISTS (SELECT 1 FROM order_items oi
+                       WHERE oi.order_id = o.id AND oi.product_id = $1)
+           OR EXISTS (SELECT 1 FROM stock_reservations sr
+                       WHERE sr.order_id = o.id AND sr.product_id = $1)`,
+      [id],
+    );
+
+    const blocking = refs.rows.filter((row) => row.status !== "cancelled");
+    if (blocking.length > 0) {
+      throw Object.assign(
+        new Error(
+          `Ce produit est référencé par ${blocking.length} commande(s) non annulée(s) : ` +
+            "sa suppression effacerait l'historique des ventes. " +
+            "Annulez ou traitez ces commandes avant de le supprimer.",
+        ),
+        { statusCode: 409 },
+      );
+    }
+
+    // Toutes les commandes liees sont annulees : on nettoie cet historique
+    // devenu inutile (leur stock a deja ete rendu) puis le produit.
+    for (const order of refs.rows) {
+      await client.query(`DELETE FROM orders WHERE id = $1`, [order.id]);
+    }
+    const res = await client.query(`DELETE FROM products WHERE id = $1`, [id]);
+    return res.rowCount > 0;
+  });
 }
 
 async function findProductById(id) {
