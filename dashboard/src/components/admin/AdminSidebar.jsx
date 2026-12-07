@@ -5,7 +5,6 @@ import {
   BiPackage,
   BiCart,
   BiUser,
-  BiEnvelope,
   BiCog,
   BiLogOut,
 } from "react-icons/bi";
@@ -38,11 +37,6 @@ const AdminSidebar = () => {
       name: "Users",
       path: "/users",
       icon: <BiUser className="text-xl" />,
-    },
-    {
-      name: "Messages",
-      path: "/contacts",
-      icon: <BiEnvelope className="text-xl" />,
     },
     {
       name: "Settings",

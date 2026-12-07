@@ -2,6 +2,7 @@ import React, { useContext } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import ServiceStatusBanner from "./components/ServiceStatusBanner";
 import Home from "./pages/Home";
 import Shop from "./pages/Shop";
 import SingleProduct from "./pages/SingleProduct";
@@ -23,6 +24,7 @@ const App = () => {
   return (
     <Router>
       <div>
+        <ServiceStatusBanner />
         <Navbar />
         <Routes>
           <Route path="/" element={<Home />} />

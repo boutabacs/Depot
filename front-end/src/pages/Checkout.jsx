@@ -12,6 +12,8 @@ const Checkout = () => {
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [clientSecret, setClientSecret] = useState("");
+  // Montant recalculé par le serveur (source de vérité pour Stripe).
+  const [paymentAmount, setPaymentAmount] = useState(0);
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -30,17 +32,34 @@ const Checkout = () => {
 
   const createPaymentIntent = async () => {
     try {
-      const response = await userRequest.post("/stripe/create-payment-intent", {
-        amount: cartTotal,
-        userId: user?._id,
-      });
+      // Le backend réserve le stock et recalcule le montant : on ne lui
+      // envoie jamais le total affiché, seulement les lignes du panier.
+      const response = await userRequest.post(
+        "/stripe/create-payment-intent",
+        {
+          products: cartItems.map((item) => ({
+            productId: item._id,
+            quantity: item.quantity,
+          })),
+          address: formData,
+          userId: user?._id,
+          idempotencyKey:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `stripe-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        },
+      );
       setClientSecret(response.data.clientSecret);
+      setPaymentAmount(response.data.amount ?? cartTotal);
       return response.data;
     } catch (error) {
       console.error("Error creating payment intent:", error);
       throw error;
     }
   };
+
+  const errorMessage = (err, fallback) =>
+    err?.response?.data?.error || fallback;
 
   const handlePlaceOrder = async (e) => {
     if (e) e.preventDefault();
@@ -78,7 +97,12 @@ const Checkout = () => {
       try {
         await createPaymentIntent();
       } catch (error) {
-        alert("Failed to initialize payment. Please try again.");
+        alert(
+          errorMessage(
+            error,
+            "Failed to initialize payment. Please try again.",
+          ),
+        );
         setLoading(false);
       }
     } else {
@@ -106,7 +130,7 @@ const Checkout = () => {
       navigate("/order-success", { state: { order: res.data } });
     } catch (err) {
       console.error("Error placing order:", err);
-      alert("Failed to place order. Please try again.");
+      alert(errorMessage(err, "Failed to place order. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -114,20 +138,10 @@ const Checkout = () => {
 
   const handleStripePaymentSuccess = async (paymentIntent) => {
     try {
-      const orderData = {
-        userId: user._id,
-        products: cartItems.map((item) => ({
-          productId: item._id,
-          quantity: item.quantity,
-        })),
-        amount: cartTotal,
-        address: formData,
-        paymentMethod: "stripe",
-      };
-
+      // La commande a été créée (et le stock réservé) par
+      // create-payment-intent : il ne reste qu'à confirmer le paiement.
       const res = await userRequest.post("/stripe/confirm-payment", {
         paymentIntentId: paymentIntent.id,
-        orderData,
       });
 
       clearCart();
@@ -360,7 +374,7 @@ const Checkout = () => {
 
                 {paymentMethod === "stripe" && clientSecret && (
                   <StripePayment
-                    amount={cartTotal}
+                    amount={paymentAmount || cartTotal}
                     clientSecret={clientSecret}
                     onPaymentSuccess={handleStripePaymentSuccess}
                   />

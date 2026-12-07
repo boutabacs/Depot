@@ -5,14 +5,27 @@ import { publicRequest } from "../api/axios";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
+import { AuthContext } from "../context/AuthContext";
+import { isSoldOut } from "../utils/stock";
 
 const Shop = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [cat, setCat] = useState("ALL");
   const { addToCart } = useContext(CartContext);
   const { addToWishlist, removeFromWishlist, isInWishlist } =
     useContext(WishlistContext);
+  const { user, openAuthModal } = useContext(AuthContext);
+
+  const handleAddToCart = (product) => {
+    if (isSoldOut(product)) return;
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    addToCart(product);
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const searchQuery = new URLSearchParams(location.search).get("search");
@@ -30,9 +43,11 @@ const Shop = () => {
 
         const res = await publicRequest.get(url);
         setProducts(res.data);
+        setError(false);
         setLoading(false);
       } catch (err) {
         console.error("Error fetching products:", err);
+        setError(true);
         setLoading(false);
       }
     };
@@ -101,6 +116,13 @@ const Shop = () => {
                 Loading Shop...
               </p>
             </div>
+          ) : error ? (
+            <div className="py-20 text-center">
+              <p className="Catamaran text-sm text-red-500 tracking-widest uppercase">
+                Service temporairement indisponible — veuillez réessayer dans un
+                instant.
+              </p>
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
               {products.length === 0 ? (
@@ -120,6 +142,11 @@ const Shop = () => {
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                       </Link>
+                      {isSoldOut(item) && (
+                        <span className="absolute top-4 left-4 bg-gray-800 text-white text-[10px] px-2 py-1 font-bold tracking-widest uppercase">
+                          Sold Out
+                        </span>
+                      )}
                       <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                         <button
                           onClick={() =>
@@ -148,12 +175,18 @@ const Shop = () => {
                           ${item.price}
                         </span>
                       </div>
-                      <button
-                        onClick={() => addToCart(item)}
-                        className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[10px] font-bold tracking-[0.2em] border-b-2 border-black pb-1 hover:text-gray-500 hover:border-gray-500 Catamaran"
-                      >
-                        ADD TO CART
-                      </button>
+                      {isSoldOut(item) ? (
+                        <span className="mt-4 text-[10px] font-bold tracking-[0.2em] text-gray-400 Catamaran uppercase">
+                          Out of stock
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleAddToCart(item)}
+                          className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[10px] font-bold tracking-[0.2em] border-b-2 border-black pb-1 hover:text-gray-500 hover:border-gray-500 Catamaran"
+                        >
+                          ADD TO CART
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))

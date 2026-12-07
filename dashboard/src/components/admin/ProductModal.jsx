@@ -2,39 +2,42 @@ import React, { useState, useEffect } from "react";
 import { BiX } from "react-icons/bi";
 
 const ProductModal = ({ isOpen, onClose, onSubmit, initialData }) => {
-  const [formData, setFormData] = useState({
+  const emptyForm = {
     title: "",
     desc: "",
     img: "",
     categories: "",
     price: "",
+    stock: "",
     inStock: true,
-  });
+  };
+
+  const [formData, setFormData] = useState(emptyForm);
 
   useEffect(() => {
     if (initialData) {
       setFormData({
         ...initialData,
         categories: initialData.categories ? initialData.categories.join(", ") : "",
+        stock: initialData.stock ?? "",
+        inStock: initialData.inStock ?? true,
       });
     } else {
-      setFormData({
-        title: "",
-        desc: "",
-        img: "",
-        categories: "",
-        price: "",
-        inStock: true,
-      });
+      setFormData(emptyForm);
     }
   }, [initialData, isOpen]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        [name]: type === "checkbox" ? checked : value,
+      };
+      // Un produit à quantité 0 est automatiquement marqué indisponible.
+      if (name === "stock" && Number(value) === 0) next.inStock = false;
+      return next;
+    });
   };
 
   const handleSubmit = (e) => {
@@ -42,7 +45,11 @@ const ProductModal = ({ isOpen, onClose, onSubmit, initialData }) => {
     const submissionData = {
       ...formData,
       price: Number(formData.price),
-      categories: formData.categories.split(",").map((cat) => cat.trim()),
+      stock: Number(formData.stock),
+      categories: formData.categories
+        .split(",")
+        .map((cat) => cat.trim())
+        .filter(Boolean),
     };
     onSubmit(submissionData);
   };
@@ -97,18 +104,33 @@ const ProductModal = ({ isOpen, onClose, onSubmit, initialData }) => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Stock Status</label>
-              <div className="flex items-center h-10">
-                <input
-                  type="checkbox"
-                  name="inStock"
-                  id="inStock"
-                  checked={formData.inStock}
-                  onChange={handleChange}
-                  className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
-                />
-                <label htmlFor="inStock" className="ml-2 text-sm text-gray-600">In Stock</label>
-              </div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Quantity in stock
+              </label>
+              <input
+                type="number"
+                name="stock"
+                required
+                min="0"
+                step="1"
+                value={formData.stock}
+                onChange={handleChange}
+                className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Stock Status</label>
+            <div className="flex items-center h-10">
+              <input
+                type="checkbox"
+                name="inStock"
+                id="inStock"
+                checked={formData.inStock}
+                onChange={handleChange}
+                className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="inStock" className="ml-2 text-sm text-gray-600">In Stock</label>
             </div>
           </div>
           <div>

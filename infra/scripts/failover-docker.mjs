@@ -26,31 +26,44 @@
 import { spawnSync } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
 
 // Noms determines par docker-compose.yml (name: depot).
-const PROJECT = "depot";
-const NETWORK = `${PROJECT}_net_back`;
-const IMAGE_STANDBY = "depot/db-standby:latest";
-const SERVICES = ["db-primary", "db-standby"];
-const volumeOf = (svc) => `${PROJECT}_${svc}-data`;
+export const PROJECT = "depot";
+export const NETWORK = `${PROJECT}_net_back`;
+export const IMAGE_STANDBY = "depot/db-standby:latest";
+export const SERVICES = ["db-primary", "db-standby"];
+export const volumeOf = (svc) => `${PROJECT}_${svc}-data`;
 
-const HAPROXY_SOCK = { host: "127.0.0.1", port: 9999 };
-const HAPROXY_BACKEND = "db_active";
-const HAPROXY_SERVER = "db";
+export const HAPROXY_SOCK = { host: "127.0.0.1", port: 9999 };
+export const HAPROXY_BACKEND = "db_active";
+export const HAPROXY_SERVER = "db";
 
 // ----- helpers --------------------------------------------------------------
 const docker = (args, opts = {}) =>
   spawnSync("docker", args, { cwd: ROOT, encoding: "utf8", ...opts });
 const compose = (args) => docker(["compose", ...args]);
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Etat d'un service : "down" | "primary" | "standby"
-function serviceState(svc) {
+// Le conteneur Docker est-il en cours d'execution ? (independant de l'etat PG)
+// Permet de distinguer "conteneur arrete" (= vraie panne) de "conteneur en
+// cours de demarrage" (= PG pas encore pret, il faut attendre avant de basculer).
+export function containerRunning(svc) {
+  const r = docker([
+    "inspect",
+    "-f",
+    "{{.State.Running}}",
+    `${PROJECT}-${svc}-1`,
+  ]);
+  return (r.stdout || "").trim() === "true";
+}
+
+// Etat d'un service : "down" | "starting" | "primary" | "standby" | "unknown"
+export function serviceState(svc) {
   const r = compose([
     "exec",
     "-T",
@@ -63,19 +76,19 @@ function serviceState(svc) {
     "-tAc",
     "SELECT pg_is_in_recovery();",
   ]);
-  if (r.status !== 0) return "down";
+  if (r.status !== 0) return containerRunning(svc) ? "starting" : "down";
   const v = (r.stdout || "").trim();
   return v === "t" ? "standby" : v === "f" ? "primary" : "unknown";
 }
 
-function detectRoles() {
+export function detectRoles() {
   const states = SERVICES.map((svc) => ({ svc, state: serviceState(svc) }));
   const primary = states.find((s) => s.state === "primary")?.svc || null;
   const standby = states.find((s) => s.state === "standby")?.svc || null;
   return { states, primary, standby };
 }
 
-function psqlOn(svc, sql) {
+export function psqlOn(svc, sql) {
   const r = compose([
     "exec",
     "-T",
@@ -97,7 +110,7 @@ function psqlOn(svc, sql) {
 
 // IP d'un service sur le reseau Docker (nom de conteneur : depot-<svc>-1).
 // On re-pointe HAProxy par IP : c'est fiable et n'exige aucune resolution DNS.
-function inspectIp(svc) {
+export function inspectIp(svc) {
   const r = docker([
     "inspect",
     "-f",
@@ -109,7 +122,7 @@ function inspectIp(svc) {
 }
 
 // Une commande sur le socket d'administration HAProxy.
-function haproxyCmd(command) {
+export function haproxyCmd(command) {
   return new Promise((resolve, reject) => {
     const sock = net.createConnection(HAPROXY_SOCK);
     let data = "";
@@ -139,7 +152,7 @@ function haproxyCmd(command) {
 
 // Verifie que l'endpoint virtuel (lb:6432) accepte bien des connexions.
 // C'est ce que voient reellement les applications.
-function lbAccepts() {
+export function lbAccepts() {
   const r = docker([
     "run",
     "--rm",
@@ -158,7 +171,8 @@ function lbAccepts() {
 }
 
 // ----- commandes ------------------------------------------------------------
-const commands = {
+// Exportees pour etre reutilisees par watchdog-docker.mjs (auto-failover).
+export const commands = {
   status() {
     for (const svc of SERVICES) {
       console.log(`[fo] ${svc}  role=${serviceState(svc)}`);
@@ -282,16 +296,20 @@ const commands = {
     console.log("   node infra/scripts/failover-docker.mjs rejoin");
   },
 
-  async rejoin() {
-    console.log(
-      "=== REJOIN : reconstruction de l'ex-primaire comme standby ===",
-    );
-    const { primary } = detectRoles();
+  // target/source explicites (utilises par le watchdog) : reconstruire "target"
+  // comme standby a partir de "source". Sans argument -> detection automatique.
+  async rejoin(target = null, source = null) {
+    console.log("=== REJOIN : reconstruction d'un noeud comme standby ===");
+    const primary = source || detectRoles().primary;
     if (!primary)
       throw new Error(
         "aucun primaire actif trouve (demarrez le noeud survivant)",
       );
-    const exPrimary = SERVICES.find((s) => s !== primary);
+    const exPrimary = target || SERVICES.find((s) => s !== primary);
+    if (!SERVICES.includes(exPrimary))
+      throw new Error(`cible de rejonction inconnue : ${exPrimary}`);
+    if (exPrimary === primary)
+      throw new Error("cible et source de rejonction identiques");
     console.log(
       `[rejoin] primaire courant=${primary}  a reconstruire=${exPrimary}`,
     );
@@ -370,12 +388,20 @@ const commands = {
   },
 };
 
-const [cmd, ...rest] = process.argv.slice(2);
-if (!commands[cmd]) {
-  console.log("Commands: status | sync | failover [--force] | rejoin");
-  process.exit(1);
+// --- entree CLI -------------------------------------------------------------
+// Execute uniquement si le fichier est lance directement (pas si importe par
+// watchdog-docker.mjs).
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMain) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!commands[cmd]) {
+    console.log("Commands: status | sync | failover [--force] | rejoin");
+    process.exit(1);
+  }
+  Promise.resolve(commands[cmd](...rest)).catch((err) => {
+    console.error("[fo] " + err.message);
+    process.exit(1);
+  });
 }
-Promise.resolve(commands[cmd](...rest)).catch((err) => {
-  console.error("[fo] " + err.message);
-  process.exit(1);
-});

@@ -11,6 +11,36 @@ const MyAccount = () => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [cancellingId, setCancellingId] = useState(null);
+
+  // Annulable tant que la commande n'est pas en préparation/expédition.
+  const canCancel = (order) => ["pending", "paid"].includes(order.status);
+
+  const handleCancelOrder = async (order) => {
+    if (!canCancel(order)) return;
+    if (
+      !window.confirm(
+        `Voulez-vous vraiment annuler la commande #${order._id.slice(-6)} ?`,
+      )
+    ) {
+      return;
+    }
+    setCancellingId(order._id);
+    try {
+      const res = await userRequest.put(`/order/${order._id}/cancel`);
+      setOrders((prev) =>
+        prev.map((o) => (o._id === order._id ? res.data : o)),
+      );
+    } catch (err) {
+      console.error("Error cancelling order:", err);
+      alert(
+        err.response?.data?.error ||
+          "Impossible d'annuler cette commande. Veuillez réessayer.",
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const handleDownloadInvoice = async (orderId) => {
     try {
@@ -115,12 +145,25 @@ const MyAccount = () => {
                       <span className="font-bold text-black">
                         ${order.amount.toFixed(2)}
                       </span>
-                      <button
-                        onClick={() => setActiveTab("orders")}
-                        className="text-black font-bold border-b border-black pb-0.5"
-                      >
-                        View
-                      </button>
+                      <div className="flex items-center gap-4">
+                        {canCancel(order) && (
+                          <button
+                            onClick={() => handleCancelOrder(order)}
+                            disabled={cancellingId === order._id}
+                            className="text-red-500 font-bold border-b border-red-500 pb-0.5 disabled:text-gray-300 disabled:border-gray-300"
+                          >
+                            {cancellingId === order._id
+                              ? "Cancelling..."
+                              : "Cancel"}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setActiveTab("orders")}
+                          className="text-black font-bold border-b border-black pb-0.5"
+                        >
+                          View
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -145,7 +188,7 @@ const MyAccount = () => {
                       <th className="py-4 px-2">Date</th>
                       <th className="py-4 px-2">Status</th>
                       <th className="py-4 px-2">Total</th>
-                      <th className="py-4 px-2 text-right">Invoice</th>
+                      <th className="py-4 px-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
@@ -160,11 +203,13 @@ const MyAccount = () => {
                         <td className="py-4 px-2">
                           <span
                             className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                              order.status === "completed"
+                              order.status === "delivered"
                                 ? "bg-green-50 text-green-600"
-                                : order.status === "cancelled"
-                                  ? "bg-red-50 text-red-600"
-                                  : "bg-gray-50 text-gray-500"
+                                : order.status === "paid"
+                                  ? "bg-blue-50 text-blue-600"
+                                  : order.status === "cancelled"
+                                    ? "bg-red-50 text-red-600"
+                                    : "bg-gray-50 text-gray-500"
                             }`}
                           >
                             {order.status || "pending"}
@@ -174,13 +219,27 @@ const MyAccount = () => {
                           ${order.amount.toFixed(2)}
                         </td>
                         <td className="py-4 px-2 text-right">
-                          <button
-                            onClick={() => handleDownloadInvoice(order._id)}
-                            className="text-black hover:text-gray-500 transition-colors"
-                            title="Download Invoice"
-                          >
-                            <BiDownload className="text-xl inline" />
-                          </button>
+                          <div className="flex items-center justify-end gap-4">
+                            {canCancel(order) && (
+                              <button
+                                onClick={() => handleCancelOrder(order)}
+                                disabled={cancellingId === order._id}
+                                className="text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-700 transition-colors disabled:text-gray-300"
+                                title="Annuler la commande"
+                              >
+                                {cancellingId === order._id
+                                  ? "..."
+                                  : "Cancel"}
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDownloadInvoice(order._id)}
+                              className="text-black hover:text-gray-500 transition-colors"
+                              title="Download Invoice"
+                            >
+                              <BiDownload className="text-xl inline" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -1,0 +1,13 @@
+PS> docker compose stop app-1 app-2
+ Container depot-app-1-1 Stopped 
+ Container depot-app-2-1 Stopped 
+PS> Start-Sleep 8   # le temps que les health-checks (fall 3) marquent DOWN
+PS> curl.exe -i http://localhost:8080/health/live
+HTTP/1.1 503 Service Unavailable
+content-length: 107
+cache-control: no-cache
+content-type: text/html
+
+<html><body><h1>503 Service Unavailable</h1>
+No server is available to handle this request.
+</body></html>

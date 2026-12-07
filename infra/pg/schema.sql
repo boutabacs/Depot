@@ -35,8 +35,11 @@ CREATE TABLE IF NOT EXISTS products (
   price        NUMERIC(12,2) NOT NULL CHECK (price >= 0),
   in_stock     BOOLEAN       NOT NULL DEFAULT TRUE,
   stock        INTEGER       NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  reserved     INTEGER       NOT NULL DEFAULT 0 CHECK (reserved >= 0),
   created_at   TIMESTAMPTZ   NOT NULL DEFAULT now(),
-  updated_at   TIMESTAMPTZ   NOT NULL DEFAULT now()
+  updated_at   TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  -- Le stock physique ne peut jamais etre inferieur aux unites reservees.
+  CONSTRAINT products_reserved_le_stock CHECK (reserved <= stock)
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -63,6 +66,24 @@ CREATE TABLE IF NOT EXISTS order_items (
   title       TEXT          NOT NULL DEFAULT ''
 );
 
+-- Reservations de stock liees aux commandes.
+--   active   : unites retirees de "available" (stock - reserved)
+--   released : reservation annulee / expiree, unites redevenues disponibles
+--   consumed : unites physiquement retirees du stock (livraison effectuee)
+-- expires_at est NULL pour les commandes COD et les commandes deja payees :
+-- seules les commandes en ligne en attente de paiement expirent.
+CREATE TABLE IF NOT EXISTS stock_reservations (
+  id          BIGSERIAL     PRIMARY KEY,
+  order_id    TEXT          NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id  TEXT          NOT NULL REFERENCES products(id),
+  quantity    INTEGER       NOT NULL CHECK (quantity > 0),
+  status      TEXT          NOT NULL DEFAULT 'active'
+                            CHECK (status IN ('active','released','consumed')),
+  expires_at  TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS contacts (
   id            TEXT         PRIMARY KEY,
   name          TEXT         NOT NULL,
@@ -80,3 +101,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_user_id       ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at    ON orders(created_at);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_products_categories  ON products USING GIN(categories);
+CREATE INDEX IF NOT EXISTS idx_stock_res_order      ON stock_reservations(order_id);
+CREATE INDEX IF NOT EXISTS idx_stock_res_active_exp ON stock_reservations(expires_at)
+  WHERE status = 'active';

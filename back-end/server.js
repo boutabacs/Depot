@@ -33,10 +33,15 @@ const server = app.listen(port, "0.0.0.0", () => {
   );
 });
 
+// Libère périodiquement le stock des commandes en ligne non payées.
+const { startStockScheduler } = require("./utils/stockScheduler");
+const stopStockScheduler = startStockScheduler();
+
 // Graceful shutdown so restarts (and the dual-instance scripts) do not leak
 // listeners or leave idle DB connections behind.
 const shutdown = (signal) => {
   console.log(`[${instanceId}] ${signal} received, shutting down...`);
+  stopStockScheduler();
   server.close(async () => {
     try {
       await pool.end();

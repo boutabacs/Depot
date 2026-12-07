@@ -1,0 +1,7 @@
+PS> 1..6 | ForEach-Object { (Invoke-RestMethod "http://localhost:8080/health/live").instanceId }
+app-2
+app-1
+app-2
+app-1
+app-2
+app-1

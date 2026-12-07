@@ -1,0 +1,40 @@
+PS> docker compose start app-1
+ Container depot-app-1-1 Started 
+PS> Start-Sleep 8
+PS> 1..6 | ForEach-Object { (Invoke-RestMethod "http://localhost:8080/health/live").instanceId }
+app-2
+app-1
+app-2
+app-1
+app-2
+app-1
+
+PS> docker compose kill app-1   # arret brutal (SIGKILL)
+ Container depot-app-1-1 Killed 
+PS> 1..8 | ...instanceId      # requetes immediates
+200 app-2
+200 app-2
+200 app-2
+200 app-2
+200 app-2
+200 app-2
+200 app-2
+200 app-2
+
+PS> Start-Sleep 6 ; 1..6 | ...instanceId   # apres detection HAProxy
+app-2
+app-2
+app-2
+app-2
+app-2
+app-2
+
+PS> docker compose start app-1 ; Start-Sleep 8
+ Container depot-app-1-1 Started 
+PS> 1..6 | ...instanceId      # readmission automatique
+app-2
+app-1
+app-2
+app-1
+app-2
+app-1

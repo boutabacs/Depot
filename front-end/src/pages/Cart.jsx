@@ -1,13 +1,50 @@
 
 
-import React, { useContext } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BiX, BiChevronLeft, BiChevronRight } from "react-icons/bi";
 import Footer from "../components/Footer";
+import { publicRequest } from "../api/axios";
 import { CartContext } from "../context/CartContext";
+import { getAvailable, isSoldOut } from "../utils/stock";
 
 const Cart = () => {
   const { cartItems, removeFromCart, updateQuantity, cartTotal } = useContext(CartContext);
+  const [liveStock, setLiveStock] = useState({});
+
+  // Le panier est stocké en localStorage : on recharge la disponibilité
+  // réelle pour plafonner les quantités et signaler les ruptures.
+  useEffect(() => {
+    let cancelled = false;
+    const loadAvailability = async () => {
+      try {
+        const res = await publicRequest.get("/product");
+        if (cancelled) return;
+        const map = {};
+        (Array.isArray(res.data) ? res.data : []).forEach((p) => {
+          map[p._id] = { available: p.available, inStock: p.inStock };
+        });
+        setLiveStock(map);
+      } catch (err) {
+        console.error("Error fetching availability:", err);
+      }
+    };
+    loadAvailability();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const withLiveStock = (item) => ({
+    ...item,
+    ...(liveStock[item._id] || {}),
+  });
+
+  const items = cartItems.map(withLiveStock);
+  const hasStockIssue = items.some((item) => {
+    const available = getAvailable(item);
+    return isSoldOut(item) || (available !== undefined && item.quantity > available);
+  });
 
   return (
     <div className="bg-white">
@@ -28,7 +65,7 @@ const Cart = () => {
       <div className="px-6 md:px-20 py-20 flex flex-col lg:flex-row gap-16">
         {/* Left */}
         <div className="flex-1">
-          {cartItems.length === 0 ? (
+          {items.length === 0 ? (
             <div className="text-center py-20">
               <h2 className="text-2xl font-bold tracking-widest Catamaran uppercase mb-8">
                 Your cart is empty
@@ -57,7 +94,12 @@ const Cart = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {cartItems.map((item) => (
+                    {items.map((item) => {
+                      const available = getAvailable(item);
+                      const soldOut = isSoldOut(item);
+                      const atMax =
+                        available !== undefined && item.quantity >= available;
+                      return (
                       <tr key={item._id} className="border-b border-gray-100">
                         <td className="py-8">
                           <div className="flex items-center gap-6">
@@ -74,9 +116,23 @@ const Cart = () => {
                                 className="w-full h-full object-cover"
                               />
                             </div>
-                            <span className="text-xs md:text-sm font-bold tracking-widest Catamaran max-w-[200] uppercase">
-                              {item.title}
-                            </span>
+                            <div className="flex flex-col gap-1">
+                              <span className="text-xs md:text-sm font-bold tracking-widest Catamaran max-w-[200] uppercase">
+                                {item.title}
+                              </span>
+                              {soldOut ? (
+                                <span className="text-[10px] font-bold tracking-widest Catamaran uppercase text-red-500">
+                                  Out of stock
+                                </span>
+                              ) : (
+                                available !== undefined &&
+                                item.quantity > available && (
+                                  <span className="text-[10px] font-bold tracking-widest Catamaran uppercase text-red-500">
+                                    Only {available} left in stock
+                                  </span>
+                                )
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="py-8">
@@ -94,8 +150,21 @@ const Cart = () => {
                                 <span className="text-sm Catamaran font-medium">
                                   {item.quantity}
                                 </span>
-                                <button onClick={() => updateQuantity(item._id, item.quantity + 1)}>
-                                  <BiChevronRight className="text-lg" />
+                                <button
+                                  onClick={() =>
+                                    updateQuantity(item._id, item.quantity + 1)
+                                  }
+                                  disabled={soldOut || atMax}
+                                  title={
+                                    soldOut
+                                      ? "Out of stock"
+                                      : atMax
+                                        ? `Only ${available} in stock`
+                                        : "Increase quantity"
+                                  }
+                                  className="text-lg hover:text-black transition-colors disabled:text-gray-300 disabled:cursor-not-allowed"
+                                >
+                                  <BiChevronRight />
                                 </button>
                               </div>
                             </div>
@@ -107,7 +176,8 @@ const Cart = () => {
                           </span>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -116,7 +186,7 @@ const Cart = () => {
         </div>
 
         {/* Right */}
-        {cartItems.length > 0 && (
+        {items.length > 0 && (
           <div className="w-full lg:w-96">
             <div className="bg-[#F9F9F9] p-10 flex flex-col gap-8">
               <h3 className="text-xl font-bold tracking-widest Catamaran uppercase border-b border-gray-200 pb-6">
@@ -138,12 +208,25 @@ const Cart = () => {
                 <span>${cartTotal.toFixed(2)}</span>
               </div>
 
-              <Link 
-                to="/checkout"
-                className="bg-black text-white w-full py-5 text-center text-[10px] font-bold tracking-widest Catamaran uppercase hover:bg-gray-900 transition-colors mt-4"
-              >
-                Proceed to Checkout
-              </Link>
+              {hasStockIssue && (
+                <p className="text-[10px] font-bold tracking-widest Catamaran uppercase text-red-500 leading-relaxed">
+                  Some items are out of stock or exceed the available quantity:
+                  remove them or reduce the quantity to continue.
+                </p>
+              )}
+
+              {hasStockIssue ? (
+                <span className="bg-gray-200 text-gray-400 w-full py-5 text-center text-[10px] font-bold tracking-widest Catamaran uppercase cursor-not-allowed mt-4">
+                  Proceed to Checkout
+                </span>
+              ) : (
+                <Link 
+                  to="/checkout"
+                  className="bg-black text-white w-full py-5 text-center text-[10px] font-bold tracking-widest Catamaran uppercase hover:bg-gray-900 transition-colors mt-4"
+                >
+                  Proceed to Checkout
+                </Link>
+              )}
             </div>
           </div>
         )}

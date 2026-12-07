@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from "react";
+import React, { useState, useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BiMenu,
@@ -23,17 +23,11 @@ const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const { cartTotal } = useContext(CartContext);
+  const { cartTotal, cartCount } = useContext(CartContext);
   const { wishlistCount } = useContext(WishlistContext);
   const { user, logout, isAuthModalOpen, openAuthModal, closeAuthModal } =
     useContext(AuthContext);
-  const [cartCount, setCartCount] = useState(0);
   const navigate = useNavigate();
-  const storedCart = JSON.parse(localStorage.getItem("cart")) || [];
-
-  useEffect(() => {
-    setCartCount(storedCart.length);
-  }, [storedCart.length]);
 
   const handleLogout = () => {
     logout();

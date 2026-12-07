@@ -59,7 +59,10 @@ const AdminProducts = () => {
       setSelectedProduct(null);
     } catch (err) {
       console.error("Error saving product:", err);
-      alert("Error saving product. Check console.");
+      alert(
+        err.response?.data?.error ||
+          "Error saving product. Check console.",
+      );
     }
   };
 
@@ -122,6 +125,12 @@ const AdminProducts = () => {
                     Stock
                   </th>
                   <th className="px-6 py-4 font-semibold text-sm text-gray-500">
+                    Reserved
+                  </th>
+                  <th className="px-6 py-4 font-semibold text-sm text-gray-500">
+                    Available
+                  </th>
+                  <th className="px-6 py-4 font-semibold text-sm text-gray-500">
                     Actions
                   </th>
                 </tr>
@@ -130,7 +139,7 @@ const AdminProducts = () => {
                 {products.length === 0 ? (
                   <tr>
                     <td
-                      colSpan="4"
+                      colSpan="6"
                       className="px-6 py-10 text-center text-gray-500"
                     >
                       No products found.
@@ -161,12 +170,24 @@ const AdminProducts = () => {
                       <td className="px-6 py-4 text-sm font-medium text-gray-800">
                         ${product.price}
                       </td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-800">
+                        {product.stock ?? 0}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {product.reserved ?? 0}
+                      </td>
                       <td className="px-6 py-4">
-                        <span
-                          className={`px-2 py-1 text-xs font-semibold rounded-full ${product.inStock ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}
-                        >
-                          {product.inStock ? "In Stock" : "Out of Stock"}
-                        </span>
+                        {(() => {
+                          const available = product.available ?? 0;
+                          const sellable = product.inStock && available > 0;
+                          return (
+                            <span
+                              className={`px-2 py-1 text-xs font-semibold rounded-full ${sellable ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}
+                            >
+                              {sellable ? available : "Out of stock"}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">

@@ -12,6 +12,7 @@ import { publicRequest } from "../api/axios";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { AuthContext } from "../context/AuthContext";
+import { getAvailable, isSoldOut } from "../utils/stock";
 
 const SingleProduct = () => {
   const { id } = useParams();
@@ -25,6 +26,7 @@ const SingleProduct = () => {
   const { user, openAuthModal } = useContext(AuthContext);
 
   const handleAddToCart = () => {
+    if (isSoldOut(product)) return;
     if (!user) {
       openAuthModal();
       return;
@@ -74,6 +76,10 @@ const SingleProduct = () => {
       </div>
     );
 
+  const available = getAvailable(product);
+  const soldOut = isSoldOut(product);
+  const maxQuantity = available !== undefined ? Math.max(1, available) : undefined;
+
   return (
     <div className="bg-white">
       <div className="px-6 md:px-20 py-10 text-[10px] md:text-xs text-gray-400 Catamaran tracking-widest uppercase">
@@ -89,7 +95,7 @@ const SingleProduct = () => {
               alt={product.title}
               className="w-full h-full object-cover"
             />
-            {!product.inStock && (
+            {soldOut && (
               <span className="absolute top-4 left-4 bg-black text-white text-[10px] px-2 py-1 font-bold tracking-widest uppercase">
                 Sold Out
               </span>
@@ -105,6 +111,11 @@ const SingleProduct = () => {
           <span className="text-xl text-gray-400 Catamaran font-light mb-8">
             ${product.price}
           </span>
+          {soldOut && (
+            <span className="text-[10px] font-bold tracking-widest Catamaran uppercase text-red-500 -mt-4 mb-8">
+              Out of stock
+            </span>
+          )}
 
           <div className="flex items-center gap-2 mb-6">
             <div className="flex text-[#EABE12] text-xs">
@@ -137,8 +148,15 @@ const SingleProduct = () => {
                 </button>
                 <span className="text-xs Catamaran font-bold">{quantity}</span>
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="hover:text-black transition-colors"
+                  onClick={() =>
+                    setQuantity(
+                      maxQuantity
+                        ? Math.min(maxQuantity, quantity + 1)
+                        : quantity + 1,
+                    )
+                  }
+                  disabled={maxQuantity ? quantity >= maxQuantity : false}
+                  className="hover:text-black transition-colors disabled:text-gray-300 disabled:cursor-not-allowed"
                 >
                   <BiChevronRight />
                 </button>
@@ -146,14 +164,14 @@ const SingleProduct = () => {
             </div>
             <button
               onClick={handleAddToCart}
-              disabled={!product.inStock}
+              disabled={soldOut}
               className={`px-10 h-12 text-[10px] font-bold tracking-widest Catamaran uppercase transition-colors ${
-                product.inStock
+                !soldOut
                   ? "bg-black text-white hover:bg-gray-800"
                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
             >
-              Add to cart
+              {soldOut ? "Sold out" : "Add to cart"}
             </button>
           </div>
 

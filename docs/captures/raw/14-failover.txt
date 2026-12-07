@@ -1,0 +1,53 @@
+PS> docker compose exec -T db-primary psql -U postgres -d depot -tAc "SELECT count(*) FROM orders;"
+4
+
+PS> curl.exe -s -X POST http://localhost:8080/api/v1/order -H "token: <JWT>" -H "Content-Type: application/json" -d "{ ... idempotencyKey: cap-failover-001 ... }"
+{"_id":"86186dd91e002c842ffa106a","userId":"4497f819950b61664f270bda","amount":60,"address":{"city":"Alger","address":"1 rue Didouche Mourad","country":"Algerie","lastName":"Capture","firstName":"Demo","postalCode":"16000"},"status":"pending","paymentMethod":"cash","paymentId":null,"paidAt":null,"idempotencyKey":"cap-failover-001","createdAt":"2026-12-07T08:01:09.062Z","updatedAt":"2026-12-07T08:01:09.062Z","products":[{"productId":"35356c0e77c1dbcbeefefc3f","quantity":1,"unitPrice":60,"title":"Pottery Vase"}]}
+
+PS> docker compose exec -T db-primary psql -U postgres -d depot -tAc "SELECT count(*) FROM orders;"
+5        <-- N + 1 : la commande est bien persistée
+
+PS> docker compose stop db-primary        # panne du primaire
+ Container depot-db-primary-1 Stopped
+PS> Start-Sleep 15                        # failover automatique
+--- Journal du watchdog ---
+[09:01:18] [wd] aucun primaire -> promotion automatique de db-standby
+=== FAILOVER (Docker, detection dynamique des roles) ===
+[1/5] detect  db-primary = down
+[1/5] detect  db-standby = standby
+[1/5] detect  standby=db-standby  oldPrimary=db-primary  force=false
+[2/5] fence   ancien primaire confirme DOWN
+[3/5] promote db-standby -> primaire
+[3/5] promote termine (accepte desormais les ecritures)
+[4/5] repoint HAProxy db_active/db -> db-standby
+[5/5] verify  nouveau primaire OK : db-standby (via lb:6432)
+
+=== FAILOVER COMPLETE === RTO=6.36s, RPO=0 (si synchrone) ===
+[09:01:29] [wd] endpoint virtuel lb:6432 -> db-standby (172.19.0.4)
+
+PS> curl.exe http://localhost:8080/health
+{"status":"ok","instanceId":"app-1","port":5000,"uptimeSeconds":132,"version":"1.0.0","timestamp":"2026-12-07T08:01:29.965Z","db":{"connected":true,"latencyMs":17}}
+
+PS> (commande REJOUEE : meme idempotencyKey, apres la bascule)
+{"_id":"86186dd91e002c842ffa106a","userId":"4497f819950b61664f270bda","amount":60,"address":{"city":"Alger","address":"1 rue Didouche Mourad","country":"Algerie","lastName":"Capture","firstName":"Demo","postalCode":"16000"},"status":"pending","paymentMethod":"cash","paymentId":null,"paidAt":null,"idempotencyKey":"cap-failover-001","createdAt":"2026-12-07T08:01:09.062Z","updatedAt":"2026-12-07T08:01:09.062Z","products":[{"productId":"35356c0e77c1dbcbeefefc3f","quantity":1,"unitPrice":60,"title":"Pottery Vase"}]}
+
+PS> docker compose exec -T db-standby psql -U postgres -d depot -tAc "SELECT count(*) FROM orders;"
+5        <-- toujours N + 1 : aucune perte, aucun doublon (RPO = 0)
+
+PS> docker compose start db-primary       # switchover automatique
+ Container depot-db-primary-1 Started
+PS> Start-Sleep 40
+--- Journal du watchdog (retour a la topologie initiale) ---
+[09:02:04] [wd] topologie initiale restauree (db-primary = primaire)
+[09:02:08] [wd] db-standby absent -> reconstruction automatique en standby
+=== REJOIN : reconstruction d'un noeud comme standby ===
+[rejoin] primaire courant=db-primary  a reconstruire=db-standby
+[rejoin] redemarrage de db-standby en standby
+[rejoin] OK : db-standby est de nouveau en standby.
+[rejoin] Reactivez la replication synchrone si besoin :
+[09:02:17] [wd] mode replication -> SYNCHRONE (RPO = 0)
+[09:02:17] [wd] db-primary=primary  db-standby=standby  :: nominal (db-primary = primaire)
+
+PS> node infra/scripts/failover-docker.mjs status
+[fo] db-primary  role=primary
+[fo] db-standby  role=standby

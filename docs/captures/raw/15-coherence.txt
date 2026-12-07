@@ -1,0 +1,32 @@
+PS> docker compose exec -T db-standby psql -U postgres -d depot -c "SELECT count(*) AS commandes, COALESCE(sum(amount),0) AS total FROM orders;"
+ commandes | total  
+-----------+--------
+         5 | 859.97
+(1 row)
+
+PS> docker compose exec -T db-standby psql -U postgres -d depot -c "SELECT status, count(*) FROM orders GROUP BY status ORDER BY status;"
+  status   | count 
+-----------+-------
+ cancelled |     2
+ delivered |     1
+ pending   |     2
+(3 rows)
+
+PS> docker compose exec -T db-standby psql -U postgres -d depot -c "SELECT count(*) AS produits, sum(stock) AS stock_total, sum(reserved) AS reserve_total FROM products;"
+ produits | stock_total | reserve_total 
+----------+-------------+---------------
+        8 |         346 |             1
+(1 row)
+
+PS> docker compose exec -T db-standby psql -U postgres -d depot -c "SELECT count(*) AS incoherences FROM products WHERE reserved > stock OR stock < 0;"
+ incoherences 
+--------------
+            0
+(1 row)
+
+PS> docker compose exec -T db-standby psql -U postgres -d depot -c "SELECT count(*) AS lignes FROM order_items WHERE order_id = '86186dd91e002c842ffa106a';"
+ lignes 
+--------
+      1
+(1 row)
+

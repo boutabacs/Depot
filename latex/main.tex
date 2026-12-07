@@ -1,0 +1,846 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- Encodage et langue ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{array}
+
+% --- Mise en page ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+% --- Graphiques, tableaux et couleurs ---
+\usepackage{graphicx}
+\graphicspath{{captures/}}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\definecolor{primaryColor}{RGB}{20, 65, 115}
+\definecolor{grayText}{RGB}{90, 90, 90}
+
+% --- Personnalisation des titres (chaque section sur une nouvelle page) ---
+\usepackage{titlesec}
+
+
+\titleformat{\section}
+  {\Large\bfseries\color{primaryColor}}
+  {\thesection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt}{10pt}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{primaryColor}}
+  {\thesubsection}{0.6em}{}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries}
+  {\thesubsubsection}{0.6em}{}
+
+% --- Listes et blocs de code ---
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=1.5em, itemsep=0.3em}
+
+\usepackage{listings}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    captionpos=b
+}
+
+% --- Liens hypertextes ---
+\usepackage[colorlinks=true, linkcolor=primaryColor, urlcolor=primaryColor, citecolor=primaryColor]{hyperref}
+
+\begin{document}
+
+% =========================================================================
+% PAGE DE GARDE
+% =========================================================================
+\begin{titlepage}
+    \centering
+    
+    {\large \textbf{République Algérienne Démocratique et Populaire}}\\[0.2cm]
+    {\normalsize Ministère de l'Enseignement Supérieur et de la Recherche Scientifique}\\[0.3cm]
+    \rule{\textwidth}{0.8pt}\\[0.4cm]
+    
+    {\Large \textbf{Université d'Alger 1 -- Benyoucef Benkhedda}}\\[0.2cm]
+    {\large Faculté des Sciences}\\[0.15cm]
+    {\large Département d'Informatique}\\[0.4cm]
+    
+    \includegraphics[width=2.6cm]{logo_univ.jpg}\\[0.4cm]
+    
+    {\large \textbf{Master 1 -- Réseaux et Systèmes Embarqués (M1-RSE)}}\\[0.2cm]
+    {\large Module : \textit{Systems \& Network Administration}}\\[0.8cm]
+    
+    \fbox{\begin{minipage}{0.92\textwidth}
+        \centering
+        \vspace{0.5cm}
+        {\LARGE \textbf{Conception et déploiement d'une plateforme de commerce en ligne distribuée et hautement disponible}}
+        \vspace{0.5cm}
+    \end{minipage}}\\[1.1cm]
+    
+    \begin{minipage}[t]{0.55\textwidth}
+        \begin{flushleft}
+            \textbf{\textcolor{primaryColor}{Réalisé par :}}\\
+            \vspace{0.15cm}
+            -- Chegroune Ahlem\\
+            -- Chegroune Insaf\\
+            -- Daoudi Reda\\
+            -- Boutaba Mohamed\\
+            -- Douali Ikram\\
+            -- Benhamed Rayen
+        \end{flushleft}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.40\textwidth}
+        \begin{flushright}
+            \textbf{\textcolor{primaryColor}{Encadré par :}}\\
+            \vspace{0.15cm}
+             Ouriachi Lyna
+        \end{flushright}
+    \end{minipage}
+    
+    \vfill
+    
+    \rule{\textwidth}{0.8pt}\\[0.3cm]
+    {\large \textbf{Année Universitaire : 2026 -- 2027}}
+    
+\end{titlepage}
+
+% =========================================================================
+% TABLE DES MATIÈRES ET LISTE DES FIGURES
+% =========================================================================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+
+% =========================================================================
+% INTRODUCTION
+% =========================================================================
+\pagenumbering{arabic}
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+\noindent
+\begin{minipage}[c]{0.56\textwidth}
+    Aujourd’hui, une plateforme de commerce en ligne ne peut pas se permettre d’être inaccessible ni de perdre des données au moindre incident technique. Entre les variations de trafic et les pannes matérielles ou logicielles, assurer une disponibilité continue tout en maintenant la cohérence des stocks représente un défi central en administration des systèmes et des réseaux.
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.40\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{photo.jpg}
+\end{minipage}
+
+\vspace{0.4em}
+
+Ce projet a pour objectif de concevoir et déployer une application e-commerce capable de rester opérationnelle même en conditions dégradées. Pour y parvenir, l'architecture repose sur une séparation claire des responsabilités à travers plusieurs couches : un frontal web sans état (\textit{stateless}), des serveurs applicatifs distribués, une base de données relationnelle répliquée avec procédure de basculement (\textit{failover}), ainsi qu'un répartiteur de charge (\textit{load balancer}) chargé de distribuer le trafic et de détecter les nœuds défaillants. L'enjeu est de permettre aux utilisateurs de s'authentifier, parcourir le catalogue, valider leurs commandes et consulter l'état des stocks sans interruption, même en cas d'arrêt d'un serveur applicatif ou de la base de données principale.
+
+Pour présenter notre travail, ce rapport s'organise autour de cinq parties :
+\begin{itemize}
+    \item \textbf{1. Notions théoriques et concepts clés :} un rappel synthétique des principes d'architecture multi-tiers, de répartition de charge et de réplication mobilisés dans le projet.
+    \item \textbf{2. Analyse et spécification des besoins :} l'identification des acteurs, des exigences fonctionnelles et non fonctionnelles .
+    \item \textbf{3. Conception générale :} l'architecture logicielle et réseau retenue, la justification de nos choix techniques et le diagramme de cas d'utilisation ainsi que les diagrammes de séquence.
+    \item \textbf{4. Implémentation et configuration des services :} la mise en place pratique des différents tiers, la configuration de la réplication et les mécanismes garantissant l'intégrité des commandes.
+    \item \textbf{5. Validation expérimentale et scénarios de test :} les expérimentations menées pour simuler des pannes, vérifier la continuité de service et contrôler la cohérence des données, suivies d'une conclusion générale.
+\end{itemize}
+
+% =========================================================================
+% 1. NOTIONS THÉORIQUES ET CONCEPTS CLÉS
+% =========================================================================
+\section{Notions théoriques et concepts clés}
+
+La mise en place d'une plateforme e-commerce résistante aux pannes repose sur quatre piliers fondamentaux des systèmes distribués et de l'administration réseau.
+
+\subsection{Modèle Client-Serveur}
+Ce modèle structure les échanges autour d'une séparation stricte des rôles : le \textbf{client} initie les requêtes (navigation, achat) tandis que le \textbf{serveur} exécute les traitements et retourne les réponses via des protocoles standardisés (\textbf{HTTP/REST} ou \textbf{RPC} sur \textbf{TCP/IP}). Ce découplage centralise l'accès aux ressources et permet de gérer simultanément de multiples utilisateurs.
+
+\subsection{Architecture Multi-Tiers et conception Stateless}
+L'architecture \textbf{multi-tiers} isole le système en trois couches indépendantes --- \textbf{présentation} (frontend), \textbf{logique métier} (backend) et \textbf{données} (base de données) --- pour faciliter la maintenance et contenir les pannes. L'approche \textbf{stateless} (sans état) interdit au frontal web de conserver des sessions en mémoire locale : chaque requête étant autonome, n'importe quel nœud peut y répondre, rendant la montée en charge horizontale immédiate.
+
+\subsection{Répartition de charge (Load Balancing) et Health Checks}
+Point d'entrée unique de l'infrastructure, le \textbf{Load Balancer} distribue le trafic entrant vers plusieurs serveurs applicatifs (selon un algorithme comme \textit{Round Robin}) afin d'éviter toute saturation. Couplé aux \textbf{Health Checks} (sondes périodiques d'état), il détecte instantanément un serveur défaillant et l'isole du trafic, garantissant une continuité de service transparente pour le client.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{load_balancing.png}
+    \caption{Fonctionnement de la répartition de charge (\textit{Load Balancing}) et des \textit{Health Checks}}
+    \label{fig:load_balancing}
+\end{figure}
+
+
+\subsection{Réplication et basculement (Failover)}
+Pour éliminer tout point unique de défaillance au niveau du stockage, la \textbf{réplication} synchronise en continu les écritures d'un serveur primaire (\textit{Primary}) vers un ou plusieurs serveurs secondaires (\textit{Replicas}). Si le nœud principal tombe en panne, la procédure de \textbf{Failover} promeut un réplica sain au rang de nouveau primaire, restaurant les opérations de lecture/écriture tout en préservant l'intégrité transactionnelle (ACID) des commandes et des stocks (Figure~\ref{fig:replication_failover}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{replication_failover.png.png}
+    \caption{Fonctionnement de la réplication continue et du basculement (\textit{Failover})}
+    \label{fig:replication_failover}
+\end{figure}
+% =========================================================================
+% 2. ANALYSE ET SPÉCIFICATION DES BESOINS
+% =========================================================================
+\section{Analyse et spécification des besoins}
+
+Cette partie définit le périmètre opérationnel de la plateforme e-commerce ainsi que les contraintes techniques garantissant sa résilience face aux pannes.
+
+\subsection{Identification des acteurs}
+Le système interagit avec deux profils principaux :
+\begin{itemize}
+    \item \textbf{Le Client :} utilisateur final qui s'authentifie sur la plateforme, consulte le catalogue, constitue son panier, valide ses achats et suit l'état de ses commandes.
+    \item \textbf{L'Administrateur :} gère l'activité de la boutique depuis le \textit{dashboard}. Il ajoute, modifie ou supprime les produits du catalogue, suit les commandes clients et contrôle les niveaux de stock afin d'assurer le bon déroulement des ventes.
+\end{itemize}
+
+\subsection{Besoins fonctionnels}
+Afin d'assurer le fonctionnement complet de la boutique et de son suivi, l'application intègre les fonctionnalités suivantes :
+\begin{itemize}
+    \item \textbf{Authentification fiable :} mécanisme de connexion simple et sécurisé permettant d'identifier chaque client avant toute opération de commande.
+    \item \textbf{Consultation du catalogue :} affichage dynamique des produits disponibles accompagnés de leurs caractéristiques, prix et quantités en stock.
+    \item \textbf{Gestion du panier :} possibilité pour un utilisateur authentifié d'ajouter, modifier ou retirer des articles avant la validation finale.
+    \item \textbf{Validation transactionnelle côté serveur :} traitement centralisé des commandes interdisant tout enregistrement en double, empêchant les niveaux de stock de devenir négatifs et préservant la cohérence globale des données.
+    \item \textbf{Suivi et extraction des données :} consultation et extraction de l'historique des commandes passées ainsi que de l'état des stocks restants en temps réel.
+    \item \textbf{Gestion de la boutique via le dashboard :} ajout, modification ou suppression de produits du catalogue, suivi des commandes clients et contrôle des niveaux de stock par l'administrateur.
+\end{itemize}
+
+\subsection{Besoins non fonctionnels}
+Au-delà des services métiers, l'architecture doit respecter trois impératifs d'administration système et réseau :
+\begin{itemize}
+    \item \textbf{Haute disponibilité et fonctionnement en mode dégradé :} continuité de service transparente en cas d'arrêt d'un serveur applicatif, et maintien des opérations de lecture et d'écriture après basculement (\textit{failover}) du serveur de base de données principal.
+    \item \textbf{Intégrité et cohérence des données :} garantie des propriétés ACID et contrôle des accès concurrents afin d'éviter toute perte ou corruption de commande lors des pics de charge ou des incidents matériels.
+    \item \textbf{Extensibilité (\textit{Scalability}) :} conception \textit{stateless} de la couche frontale permettant de répartir la charge sur plusieurs instances applicatives sans perte de session utilisateur.
+\end{itemize}
+
+\section{Conception générale du système}
+
+Cette section présente l'architecture logicielle et réseau retenue, la justification des choix techniques, ainsi que la modélisation UML de l'application \textit{DEPOT Store}.
+
+\subsection{Architecture logicielle et réseau}
+
+L'infrastructure repose sur une architecture multi-tiers distribuée et \textit{stateless}, découpée en trois grands ensembles :
+
+\begin{itemize}
+    \item \textbf{Architecture Frontend :} interface web sans état (\textit{stateless}) développée avec \textbf{React} et servie par \textbf{Nginx}. Elle assure l'affichage du catalogue, du panier, de la \textit{wishlist}, de l'espace client et du \textit{dashboard} administrateur, tout en intégrant \textbf{Stripe.js} (\textit{Stripe Elements}) pour la saisie sécurisée des cartes bancaires.
+    
+    \item \textbf{Architecture Backend :} API REST développée avec \textbf{Node.js} et \textbf{Express.js}, déployée sur plusieurs instances identiques et sans état (\texttt{app-1}, \texttt{app-2}). La logique métier est découpée en cinq services (\texttt{AuthService}, \texttt{ProductService}, \texttt{OrderService}, \texttt{PaymentService} et \texttt{StockScheduler}), protégés par authentification \textbf{JWT} et connectés à l'API \textbf{Stripe}.
+    
+    \item \textbf{Infrastructure réseau et données :} \textbf{Nginx} agit comme point d'entrée unique (\textit{reverse proxy}) et redirige les appels API vers \textbf{HAProxy} (port \texttt{:8080}), qui répartit le trafic en \textit{round-robin} avec \textit{health checks}. Les données sont stockées sur \textbf{PostgreSQL} en mode primaire/réplica avec réplication continue et mécanisme de basculement (\textit{failover}).
+\end{itemize}
+
+\subsection{Technologies utilisées et justifications}
+
+Le Tableau~\ref{tab:choix_techniques} regroupe l'ensemble des technologies retenues pour le frontend, le backend, le réseau et le stockage.
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.6}
+    \renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}m{3.2cm}|X|}
+        \hline
+        \textbf{Technologie} & \textbf{Rôle et justification} \\
+        \hline
+        \includegraphics[height=0.999cm, keepaspectratio]{react.png} & \textbf{React :} conception d'une interface réactive et modulaire, découplée de la logique serveur et compatible avec une architecture \textit{stateless}. \\
+        \hline
+        \includegraphics[height=0.8cm, keepaspectratio]{logo_nginx.png} & \textbf{Serveur Web / Reverse Proxy :} léger et rapide pour servir les fichiers statiques du frontend et router les requêtes API vers HAProxy. \\
+        \hline
+        \includegraphics[height=0.99cm, keepaspectratio]{logo_haproxy.png} & \textbf{Load Balancer :} répartition de charge TCP/HTTP (\textit{round-robin}) à faible latence avec détection automatique des pannes (\textit{health checks}). \\
+        \hline
+        \includegraphics[height=0.8cm, keepaspectratio]{logo_nodejs.png} & \textbf{Backend (Node.js / Express) :} modèle asynchrone performant pour gérer un grand nombre de requêtes API concurrentes. \\
+        \hline
+        \includegraphics[height=0.8cm, keepaspectratio]{logo_jwt.png} & \textbf{Authentification (JWT) :} jetons signés permettant une authentification \textit{stateless} sans partage de session entre les instances backend. \\
+        \hline
+        \includegraphics[height=0.8cm, keepaspectratio]{logo_postgresql.png} & \textbf{Base de données :} SGBD relationnel garantissant les transactions ACID, le verrouillage pessimiste (\texttt{FOR UPDATE}) et la réplication native pour le \textit{failover}. \\
+        \hline
+        \includegraphics[height=0.8cm, keepaspectratio]{logo_stripe1.png} & \textbf{Paiement en ligne :} délégation sécurisée des paiements par carte (\textit{PaymentIntent}) et des remboursements sans stocker de données bancaires. \\
+        \hline
+        \includegraphics[height=0.99cm, keepaspectratio]{logo_docker.png} & \textbf{Déploiement (Docker) :} conteneurisation et isolation de chaque service (Nginx, HAProxy, instances Node.js, PostgreSQL) pour un déploiement reproductible. \\
+        \hline
+    \end{tabularx}
+    \caption{Ensemble des technologies utilisées et justification des choix.}
+    \label{tab:choix_techniques}
+\end{table}
+
+\subsection{Modélisation UML}
+
+Cette partie détaille la conception fonctionnelle, statique et dynamique de la plateforme à travers les diagrammes UML.
+
+\subsubsection{Diagramme de cas d'utilisation}
+
+Le diagramme de cas d'utilisation (Figure~\ref{fig:use_case}) organise le système autour de deux acteurs et des traitements internes :
+\begin{itemize}
+    \item \textbf{Client :} consulte le catalogue, gère son panier et sa \textit{wishlist}, s'authentifie, passe et suit ses commandes, les annule ou télécharge ses factures.
+    \item \textbf{Administrateur :} consulte le tableau de bord, gère le catalogue produits et les stocks, suit les commandes (statuts) et gère les utilisateurs.
+    \item \textbf{Traitements système :} assurent automatiquement le recalcul du montant côté serveur, la réservation/libération du stock et le remboursement lors d'une annulation.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{use_case.pdf} 
+    \caption{Diagramme de cas d'utilisation de la plateforme DEPOT Store.}
+    \label{fig:use_case} 
+\end{figure}
+
+\subsubsection{Diagramme de classes}
+
+Le diagramme de classes (Figure~\ref{fig:class_diagram}) sépare les entités persistantes (\textbf{Domaine}) de la logique applicative (\textbf{Services}) :
+\begin{itemize}
+    \item \textbf{Domaine :} s'articule autour de six classes (\texttt{User}, \texttt{Product}, \texttt{Order}, \texttt{OrderItem}, \texttt{StockReservation}, \texttt{Contact}) et deux énumérations (\texttt{OrderStatus}, \texttt{ReservationStatus}). L'intégrité repose sur trois règles : la disponibilité vaut $\text{stock} - \text{reserved}$ avec la contrainte $\text{reserved} \le \text{stock}$ (aucun stock négatif), une clé unique \texttt{idempotencyKey} empêche les doublons de commande, et \texttt{OrderItem} fige le prix unitaire au moment de l'achat.
+    \item \textbf{Services back-end :} cinq services orchestrent le métier : \texttt{AuthService} (JWT), \texttt{ProductService}, \texttt{OrderService}, \texttt{PaymentService} (Stripe) et \texttt{StockScheduler} (libération périodique des réservations expirées).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{class (1).pdf} 
+    \caption{Diagramme de classes du domaine métier et des services back-end.}
+    \label{fig:class_diagram} 
+\end{figure}
+
+\subsubsection{Diagrammes de séquence}
+
+Ces diagrammes illustrent les échanges entre le client, Nginx, HAProxy (\texttt{:8080}), les instances Node.js (\texttt{app-1}/\texttt{app-2}), PostgreSQL et Stripe.
+
+\paragraph{Passage d'une commande (paiement à la livraison).}
+Après routage \textit{round-robin} par HAProxy et vérification du JWT, le back-end contrôle d'abord \texttt{idempotency\_key} pour renvoyer la commande existante en cas de rejeu (\texttt{200}). Pour une nouvelle commande, une transaction SQL verrouille les produits concernés (\texttt{SELECT ... FOR UPDATE}), vérifie le stock (retourne \texttt{409} si insuffisant), recalcule le montant à partir des prix en base, puis enregistre la commande et réserve le stock de façon atomique (\texttt{201}) (Figure~\ref{fig:seq_order}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{passer_une_commande.pdf} 
+    \caption{Diagramme de séquence : passage d'une commande (paiement à la livraison).}
+    \label{fig:seq_order} 
+\end{figure}
+
+\paragraph{Paiement en ligne (Stripe).}
+Lors du choix du paiement par carte, le serveur crée une commande \texttt{pending} avec une réservation de stock valable \textbf{15 minutes} et génère un \texttt{PaymentIntent} Stripe. Si le paiement aboutit, le serveur vérifie la transaction auprès de Stripe, enregistre le paiement et rend la réservation permanente. En cas d'abandon, le planificateur vérifie toutes les 60 secondes les réservations expirées, les libère et annule la commande pour restaurer le stock (Figure~\ref{fig:seq_payment}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{paiement_en_ligne.pdf} 
+    \caption{Diagramme de séquence : paiement en ligne via Stripe et expiration des réservations.}
+    \label{fig:seq_payment} 
+\end{figure}
+
+\paragraph{Annulation d'une commande.}
+Depuis son espace client, l'utilisateur peut annuler une commande \texttt{pending} (après vérification des droits et de l'état). Si un paiement Stripe a été encaissé, le remboursement est demandé en priorité : en cas de refus de Stripe (\texttt{502}), la commande et le stock restent intacts. Une fois le remboursement validé (ou pour un paiement \textit{cash}), une transaction SQL libère la réservation, décrémente \texttt{reserved} et passe la commande au statut \texttt{cancelled} (Figure~\ref{fig:seq_cancel}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{annuler_une_commande.pdf} 
+    \caption{Diagramme de séquence : annulation d'une commande et remboursement.}
+    \label{fig:seq_cancel} 
+\end{figure}
+\paragraph{Répartition nominale en \textit{round-robin} (HAProxy).}
+Le navigateur envoie ses requêtes vers HAProxy (\texttt{http\_in :8080}), qui les distribue en \textit{round-robin} entre les instances sans état \texttt{backend-1} (\texttt{:5001}) et \texttt{backend-2} (\texttt{:5002}), connectées à PostgreSQL via \texttt{:6432}. HAProxy vérifie continuellement leur disponibilité grâce à un \textit{health check} actif \texttt{GET /health} (\texttt{fall 3}, \texttt{rise 2}, \texttt{inter 2s}, \texttt{fastinter 1s}) (Figure~\ref{fig:seq_rr})[cite: 9].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{répartition_nominale_round-robin_HAProxy.pdf}
+    \caption{Diagramme de séquence : répartition nominale en \textit{round-robin} sous HAProxy.}
+    \label{fig:seq_rr}
+\end{figure}
+
+\paragraph{Panne d'une instance applicative (\texttt{backend-1}).}
+En cas d'arrêt brutal de \texttt{backend-1}, HAProxy détecte l'échec du \textit{health check} après trois tentatives (\texttt{fall 3}, détection en $\approx 12,8\text{ s}$) et retire automatiquement le nœud du \textit{pool} (drainage). L'intégralité du trafic API est alors basculée vers \texttt{backend-2} (\texttt{200 OK}), tandis que les éventuelles erreurs transitoires durant la détection sont absorbées par les tentatives de rejeu (\textit{retries}) (Figure~\ref{fig:seq_b1_down})[cite: 14].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{panne_de_backend-1.png}
+    \caption{Diagramme de séquence : détection de panne et drainage de \texttt{backend-1}.}
+    \label{fig:seq_b1_down}
+\end{figure}
+
+\paragraph{Retour d'une instance applicative (\texttt{backend-1}).}
+Lors du redémarrage sain de \texttt{backend-1}, HAProxy valide deux contrôles de santé consécutifs (\texttt{rise 2}) avant de réintégrer automatiquement l'instance à l'état \texttt{UP} sans intervention manuelle, rétablissant l'équilibrage \textit{round-robin} entre les deux nœuds (Figure~\ref{fig:seq_b1_up})[cite: 7].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{retour_de_backend-1.pdf}
+    \caption{Diagramme de séquence : ré-admission automatique de \texttt{backend-1}.}
+    \label{fig:seq_b1_up}
+\end{figure}
+
+\paragraph{Panne totale des deux instances applicatives.}
+Si \texttt{backend-1} et \texttt{backend-2} tombent simultanément, le \textit{pool} de HAProxy se vide et retourne une erreur \texttt{503 Service Unavailable} aux clients, tandis que le module de supervision (\texttt{monitor.mjs}) passe en état d'erreur. Ce scénario illustre qu'un répartiteur de charge protège contre une panne unitaire, mais nécessite au moins un nœud sain (Figure~\ref{fig:seq_all_down})[cite: 11].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{panne_totale_des_deux_backends.png}
+    \caption{Diagramme de séquence : comportement en cas de panne simultanée des deux backends.}
+    \label{fig:seq_all_down}
+\end{figure}
+
+\paragraph{Réplication synchrone nominale (PostgreSQL).}
+Les applications se connectent via HAProxy (\texttt{db\_in :6432}), qui redirige les requêtes SQL vers le serveur primaire (\texttt{:5433}). Chaque transaction (\texttt{COMMIT}) est transmise par flux WAL au serveur secondaire (\texttt{:5434}, \texttt{depot\_standby}) configuré en mode synchrone (\texttt{synchronous\_commit = remote\_apply}). Le primaire attend l'acquittement (\texttt{ACK}) du \textit{standby} avant de valider auprès de l'application, garantissant une perte de données nulle ($\text{RPO} = 0$) (Figure~\ref{fig:seq_sync_rep})[cite: 8].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{réplication_synchrone_nominale.pdf}
+    \caption{Diagramme de séquence : réplication synchrone nominale PostgreSQL ($\text{RPO} = 0$).}
+    \label{fig:seq_sync_rep}
+\end{figure}
+
+\paragraph{Panne du serveur secondaire (\textit{Standby}).}
+Lorsque le \textit{standby} (\texttt{:5434}) devient injoignable, le primaire suspend la validation des \texttt{COMMIT} faute d'acquittement WAL afin de préserver la garantie $\text{RPO} = 0$. Dès le retour du \textit{standby}, la réplication reprend et les transactions en attente sont validées ; en cas d'indisponibilité prolongée, un basculement manuel en mode asynchrone (\texttt{ALTER SYSTEM RESET synchronous\_standby\_names}) permet de débloquer les écritures (Figure~\ref{fig:seq_standby_down})[cite: 12].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{panne_du_standby.png}
+    \caption{Diagramme de séquence : comportement lors de la panne du serveur \textit{standby}.}
+    \label{fig:seq_standby_down}
+\end{figure}
+
+\paragraph{Panne du serveur primaire et basculement (\textit{Failover}).}
+En cas de défaillance du primaire (\texttt{:5433}), le script \texttt{failover.mjs} détecte les rôles, isole l'ancien primaire (\textit{fencing} via \texttt{pg\_ctl -m immediate stop}) pour éviter tout \textit{split-brain}, promeut le \textit{standby} (\texttt{:5434}) en nouveau primaire (\texttt{pg\_ctl promote}), puis repointe dynamiquement HAProxy (\texttt{:6432}) via son socket d'administration (\texttt{:9999}). Le service reprend en $\approx 21\text{ s}$ ($\text{RTO} \approx 15\text{ s}$, $\text{RPO} = 0$) sans redémarrer les applications (Figure~\ref{fig:seq_primary_down})[cite: 13].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{panne_du_primaire.png}
+    \caption{Diagramme de séquence : basculement automatique (\textit{failover}) lors de la panne du primaire.}
+    \label{fig:seq_primary_down}
+\end{figure}
+
+\paragraph{Réintégration de l'ancien primaire comme \textit{Standby}.}
+La commande \texttt{failover.mjs rejoin} reconstruit proprement l'ancien primaire (\texttt{:5433}) à partir du primaire actif (\texttt{:5434}) à l'aide de \texttt{pg\_basebackup}, le redémarre en mode réplica (\texttt{depot\_standby}), puis réactive la réplication synchrone ($\text{lag} = 0$, $\text{RPO} = 0$) sans aucune interruption de service pour les applications connectées sur \texttt{:6432} (Figure~\ref{fig:seq_rejoin})[cite: 10].
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{réintégration_de_l'ancien_primaire_comme_standby.png}
+    \caption{Diagramme de séquence : réintégration de l'ancien primaire en tant que \textit{standby}.}
+    \label{fig:seq_rejoin}
+\end{figure}
+\section{Implémentation et configuration des services}
+
+détailler la mise en œuvre pratique de l'architecture distribuée de \textit{DEPOT Store} sous Docker, la configuration de la répartition de charge, les mécanismes transactionnels garantissant l'intégrité des commandes ainsi que l'automatisation de la réplication et du basculement (\textit{failover}) PostgreSQL.
+
+\subsection{Déploiement multi-tiers et isolation réseau sous Docker}
+
+L'ensemble de l'infrastructure est orchestré via \texttt{docker-compose.yml} et repose sur six conteneurs isolés au sein de deux réseaux virtuels distincts (Tableau~\ref{tab:docker_topology}) :
+\begin{itemize}
+    \item \textbf{Réseau frontal (\texttt{net\_edge}) :} expose uniquement les points d'entrée publics vers l'hôte, à savoir le serveur web \textbf{Nginx} (boutique sur le port \texttt{80}, tableau de bord administrateur sur \texttt{8081}) et le répartiteur \textbf{HAProxy} (API sur \texttt{8080}, statistiques sur \texttt{8404}, point d'accès base de données sur \texttt{6432} et socket d'administration sur \texttt{9999}).
+    \item \textbf{Réseau interne (\texttt{net\_back}) :} isole strictement les deux serveurs applicatifs Node.js (\texttt{app-1}, \texttt{app-2} sur le port interne \texttt{5000}) ainsi que les deux nœuds PostgreSQL (\texttt{db-primary}, \texttt{db-standby} sur le port interne \texttt{5432}). Aucun port applicatif ou de base de données n'est exposé directement sur la machine hôte, et la résolution entre services s'appuie sur le DNS interne de Docker (\texttt{127.0.0.11}).
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.4}
+    \begin{tabularx}{\textwidth}{|l|p{2.3cm}|p{2.7cm}|>{\raggedright\arraybackslash}X|}
+        \hline
+        \textbf{Conteneur} & \textbf{Réseau(x)} & \textbf{Ports} & \textbf{Rôle dans l'architecture} \\
+        \hline
+        \texttt{web} & \texttt{net\_edge} & \texttt{80, 8081} & Serveur Nginx hébergeant les deux SPA React (boutique et dashboard). \\
+        \hline
+        \texttt{lb} & \texttt{net\_edge, net\_back} & \texttt{8080, 8404, 6432, 9999} & HAProxy : routage HTTP API, proxy TCP BDD, métriques et admin. \\
+        \hline
+        \texttt{app-1 / app-2} & \texttt{net\_back} & \texttt{5000} (interne) & Instances sans état de l'API REST Node.js / Express. \\
+        \hline
+        \texttt{db-primary} & \texttt{net\_back} & \texttt{5432} (interne) & Instance PostgreSQL 15 primaire (lecture/écriture). \\
+        \hline
+        \texttt{db-standby} & \texttt{net\_back} & \texttt{5432} (interne) & Instance PostgreSQL 15 secondaire (réplica synchronisé). \\
+        \hline
+    \end{tabularx}
+    \caption{Topologie des conteneurs, réseaux et ports du déploiement Docker.}
+    \label{tab:docker_topology}
+\end{table}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{01-docker-compose-ps.png}
+    \caption{État des six conteneurs Docker opérationnels (\texttt{docker compose ps}).}
+    \label{fig:docker_ps}
+\end{figure}
+
+\subsection{Couche frontale stateless et répartition de charge (Nginx et HAProxy)}
+
+\paragraph{Conception stateless du frontal et des serveurs applicatifs.}
+Nginx diffuse les fichiers statiques des deux applications React/Vite avec gestion du routage client (\texttt{try\_files}). L'authentification repose sur des jetons \textbf{JWT} signés (durée de validité de 3 jours) conservés côté navigateur dans le \texttt{localStorage} et transmis dans l'en-tête HTTP \texttt{token}. Les instances \texttt{app-1} et \texttt{app-2} partageant les mêmes clés secrètes (\texttt{JWT\_SEC}, \texttt{PASS\_SEC}) et ne conservant aucune session en mémoire locale, n'importe quelle requête peut être traitée indifféremment par l'un ou l'autre nœud.
+
+\paragraph{Configuration de HAProxy et stratégie de Health Checks.}
+Le fichier \path{docker/haproxy/haproxy.cfg} (Listing~\ref{lst:haproxy}) configure deux plans de routage complémentaires :
+\begin{itemize}
+    \item \textbf{Équilibrage HTTP (\texttt{http\_in :8080}) :} distribue les requêtes API en \textit{round-robin} vers \texttt{app-1:5000} et \texttt{app-2:5000}. L'option \texttt{redispatch} permet de rejouer immédiatement une requête sur le nœud sain si une instance tombe en cours de connexion.
+    \item \textbf{Séparation Liveness / Readiness :} HAProxy interroge l'endpoint \texttt{GET /health/live} (\textit{liveness}) toutes les 2 secondes (\texttt{fall 3}, \texttt{rise 2}) afin de vérifier uniquement l'état du processus Node.js. Ce découplage évite qu'une coupure momentanée de la base de données n'entraîne le retrait injustifié des serveurs applicatifs du \textit{pool}, tandis que l'endpoint \texttt{GET /health} (\textit{readiness}) vérifie la connectivité PostgreSQL pour la supervision.
+    \item \textbf{Proxy TCP base de données (\texttt{db\_in :6432}) :} fournit un point d'accès unique et immuable aux applications vers le serveur PostgreSQL primaire actif, pilotable à chaud via le socket d'administration sur le port \texttt{9999}.
+\end{itemize}
+
+\begin{lstlisting}[caption={Extrait de la configuration HAProxy (\texttt{docker/haproxy/haproxy.cfg}).}, label={lst:haproxy}]
+global
+    stats socket ipv4@0.0.0.0:9999 level admin
+    maxconn 2000
+
+frontend http_in
+    bind *:8080
+    mode http
+    default_backend app_servers
+
+backend app_servers
+    mode http
+    balance roundrobin
+    option redispatch
+    option httpchk GET /health/live
+    http-check expect status 200
+    default-server inter 2s fastinter 1s downinter 3s fall 3 rise 2
+    server app-1 app-1:5000 check
+    server app-2 app-2:5000 check
+
+frontend db_in
+    bind *:6432
+    mode tcp
+    default_backend db_active
+
+backend db_active
+    mode tcp
+    server db db-primary:5432 check
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{02-haproxy-stats.png}
+    \caption{Tableau de bord des statistiques HAProxy (\texttt{http://localhost:8404/}) affichant les pools applicatifs et base de données actifs.}
+    \label{fig:haproxy_stats}
+\end{figure}
+
+\subsection{Mécanismes transactionnels et garantie d'intégrité des commandes}
+
+Pour prévenir toute survente, perte de commande ou incohérence financière en accès concurrent, cinq mécanismes complémentaires ont été implémentés entre le schéma PostgreSQL et la couche d'accès aux données Node.js :
+
+\begin{enumerate}
+    \item \textbf{Atomicité ACID et verrouillage pessimiste (\texttt{SELECT ... FOR UPDATE}) :} la création d'une commande s'exécute intégralement au sein d'une transaction SQL (\texttt{BEGIN} / \texttt{COMMIT} / \texttt{ROLLBACK}). Avant toute vérification de stock, les lignes produits concernées sont verrouillées en écriture par \texttt{SELECT ... FOR UPDATE}. Les identifiants produits sont préalablement triés par ordre croissant afin d'imposer un ordre d'acquisition déterministe et d'éliminer tout risque d'interblocage (\textit{deadlock}) entre deux commandes simultanées.
+    
+    \item \textbf{Modèle de réservation et contraintes SQL anti-survente :} la disponibilité réelle d'un article est définie par $\text{disponible} = \text{stock} - \text{reserved}$. Au niveau du schéma relationnel (Listing~\ref{lst:sql_integrity}), des contraintes \texttt{CHECK} interdisent physiquement tout stock négatif ou réservation excédentaire (\texttt{reserved <= stock}). Côté applicatif, la réservation s'effectue via une mise à jour conditionnelle atomique (\texttt{UPDATE products SET reserved = reserved + \$2 WHERE id = \$1 AND reserved + \$2 <= stock}) : si aucune ligne n'est modifiée, la transaction est annulée (\texttt{ROLLBACK}) avec un code HTTP \texttt{409 Conflict}.
+    
+    \item \textbf{Idempotence par clé unique (\texttt{idempotency\_key}) :} chaque tentative de commande véhicule une clé d'idempotence soumise à une contrainte d'unicité (\texttt{UNIQUE}) et insérée via \texttt{ON CONFLICT (idempotency\_key) DO NOTHING}. En cas de double clic utilisateur ou de rejeu réseau, le serveur détecte le conflit et retourne la commande existante sans créer de doublon ni décrémenter le stock une seconde fois.
+    
+    \item \textbf{Recalcul serveur et figeage historique des prix :} le back-end ignore systématiquement le montant transmis par le client et recalcule le total à partir des prix unitaires lus en base sous verrou. Le prix appliqué au moment de l'achat est copié dans la table \texttt{order\_items} (\texttt{unit\_price}), garantissant l'immuabilité des factures même si le catalogue évolue ultérieurement.
+    
+    \item \textbf{Libération automatique des réservations expirées :} lorsqu'un client initie un paiement par carte via Stripe sans le finaliser, la réservation créée dans \texttt{stock\_reservations} dispose d'une durée de vie (\textit{TTL}) de 15 minutes. Un planificateur périodique (\texttt{StockScheduler}) s'exécute sur chaque instance et utilise la clause PostgreSQL \texttt{FOR UPDATE SKIP LOCKED} pour libérer les réservations échues et annuler les commandes abandonnées sans contention entre \texttt{app-1} et \texttt{app-2}.
+\end{enumerate}
+
+\begin{lstlisting}[language=SQL, caption={Contraintes d'intégrité et d'idempotence dans le schéma PostgreSQL.}, label={lst:sql_integrity}]
+CREATE TABLE products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    reserved INTEGER NOT NULL DEFAULT 0 CHECK (reserved >= 0),
+    CONSTRAINT chk_reserved_le_stock CHECK (reserved <= stock)
+);
+
+CREATE TABLE orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id),
+    amount NUMERIC(10, 2) NOT NULL CHECK (amount >= 0),
+    status TEXT NOT NULL DEFAULT 'pending',
+    idempotency_key TEXT UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+\end{lstlisting}
+
+\subsection{Configuration de la réplication synchrone et stratégie de Failover}
+
+\paragraph{Réplication physique en streaming ($\text{RPO} = 0$).}
+La haute disponibilité des données s'appuie sur la réplication physique native de PostgreSQL 15 entre \texttt{db-primary} et \texttt{db-standby}. Le nœud secondaire se connecte en flux continu (WAL \textit{streaming}) sous l'identifiant générique \texttt{application\_name = depot\_standby}. Le serveur primaire est configuré en mode synchrone strict :
+\begin{itemize}
+    \item \texttt{synchronous\_commit = remote\_apply}
+    \item \texttt{synchronous\_standby\_names = 'ANY 1 (depot\_standby)'}
+\end{itemize}
+Ainsi, aucune transaction n'est acquittée auprès de l'application tant que le réplica n'a pas reçu et appliqué le journal WAL correspondant, garantissant une perte de données nulle ($\text{RPO} = 0$) en cas de panne brutale du primaire. Si le réplica devient injoignable, le superviseur bascule temporairement le primaire en mode asynchrone afin de préserver la disponibilité en écriture.
+
+\paragraph{Automatisation du Failover et du Switchover sans outil tiers.}
+Afin d'éviter la complexité de déploiement d'orchestrateurs externes (tels que Patroni ou Keepalived), la résilience de la base est assurée par deux scripts Node.js portables : \texttt{watchdog-docker.mjs} (boucle de supervision idempotente par machine à états) et \texttt{failover-docker.mjs} (moteur de bascule). Lorsqu'une perte du primaire est détectée, le script applique une séquence stricte en quatre étapes prévenant tout scénario de \textit{split-brain} :
+\begin{enumerate}
+    \item \textbf{Isolation (\textit{Fence}) :} arrêt forcé du conteneur de l'ancien primaire et vérification de son indisponibilité avant toute promotion.
+    \item \textbf{Promotion (\textit{Promote}) :} élévation du réplica sain au rang de primaire via la fonction SQL \texttt{pg\_promote()}.
+    \item \textbf{Repointage dynamique (\textit{Repoint}) :} mise à jour à chaud de l'adresse du serveur \texttt{db\_active/db} dans HAProxy via son socket d'administration (\texttt{:9999}). Les instances \texttt{app-1} et \texttt{app-2}, dont la chaîne de connexion \texttt{DATABASE\_URL} pointe de manière fixe sur \texttt{lb:6432}, basculent vers le nouveau primaire de façon totalement transparente et sans redémarrage.
+    \item \textbf{Validation (\textit{Verify}) :} exécution d'une transaction test confirmant la disponibilité en écriture.
+\end{enumerate}
+Lorsque l'ancien primaire redémarre, le \textit{watchdog} orchestre automatiquement son retour (\textit{switchover}) en le reconstruisant via \texttt{pg\_basebackup}, en attendant le rattrapage des journaux WAL puis en lui restituant le rôle principal.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{03-postgres-roles-replication.png}
+    \caption{Vérification de l'état des rôles et de la réplication synchrone PostgreSQL via le script de supervision.}
+    \label{fig:replication_status}
+\end{figure}
+
+\subsection{Aperçu de l'interface applicative}
+
+L'application finale met à disposition deux interfaces web découplées servies par Nginx :
+\begin{itemize}
+    \item \textbf{La boutique client (\texttt{http://localhost/}) :} permet de parcourir le catalogue, de consulter en temps réel la disponibilité calculée des articles ($\text{stock} - \text{reserved}$), de valider un panier en paiement à la livraison ou par carte via \textit{Stripe Elements} et de suivre l'état de ses commandes (Figure~\ref{fig:ui_store}).
+    \item \textbf{Le tableau de bord administrateur (\texttt{http://localhost:8081/}) :} offre une vue centralisée sur l'évolution des ventes, la gestion des niveaux de stock du catalogue et le traitement du cycle de vie des commandes (Figure~\ref{fig:ui_admin}).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.49\textwidth]{04-boutique-catalogue.png}\hfill
+    \includegraphics[width=0.49\textwidth]{05-boutique-panier.png}
+    \caption{Interface de la boutique client : catalogue produits (à gauche) et panier en cours de validation (à droite).}
+    \label{fig:ui_store}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{06-admin-dashboard.png}\\[4pt]
+    \includegraphics[width=0.47\textwidth]{07-admin-commandes.png}\hfill
+    \includegraphics[width=0.47\textwidth]{08-admin-stocks.png}
+    \caption{Interface du tableau de bord administrateur : vue d'ensemble (haut), suivi des commandes (bas gauche) et gestion des stocks (bas droite).}
+    \label{fig:ui_admin}
+\end{figure}
+\section{Validation expérimentale et scénarios de test}
+
+Cette section présente le protocole expérimental mis en œuvre pour évaluer la résilience de la plateforme \textit{DEPOT Store} face aux pannes matérielles ou logicielles, mesurer les temps de reprise ($\text{RTO}$), vérifier l'absence de perte de données ($\text{RPO} = 0$) et contrôler la cohérence transactionnelle des stocks.
+
+\subsection{Environnement de test et état initial (\textit{Baseline})}
+
+L'ensemble des expérimentations est mené à partir d'un environnement vierge reconstruit via \texttt{docker compose down -v} suivi de \texttt{docker compose up -d --build}. Chaque scénario est structuré selon quatre axes : objectif, procédure reproductible, résultats observés (journaux, codes HTTP, métriques HAProxy) et analyse technique.
+
+Avant toute injection de panne, l'état nominal de référence (\textit{baseline}) est contrôlé :
+\begin{itemize}
+    \item Les six conteneurs (\texttt{web}, \texttt{lb}, \texttt{app-1}, \texttt{app-2}, \texttt{db-primary}, \texttt{db-standby}) sont démarrés et sains.
+    \item L'interface de statistiques HAProxy (\path{http://localhost:8404/}) affiche tous les nœuds en vert (\texttt{UP}, dernier contrôle \texttt{L7OK/200}).
+    \item La réplication physique PostgreSQL est active en mode \texttt{streaming} synchrone (\texttt{pg\_is\_in\_recovery() = f} sur \texttt{db-primary}, \texttt{t} sur \texttt{db-standby}) avec un volume initial identique de $N = 2$ commandes enregistrées sur chaque instance.
+\end{itemize}
+
+\subsection{Scénario 1 : Répartition de charge nominale (\textit{Round-Robin})}
+
+\paragraph{Objectif.}
+Vérifier l'équilibrage du trafic HTTP entrant sur le port \texttt{:8080} entre les deux instances applicatives sans état (\texttt{app-1} et \texttt{app-2}) ainsi que le maintien de session utilisateur.
+
+\paragraph{Procédure.}
+Envoi d'une série de requêtes HTTP consécutives vers l'endpoint \path{/health/live} et vers les routes du catalogue (\path{/api/v1/product}) tout en observant les compteurs sur le tableau de bord HAProxy (\path{http://localhost:8404/}).
+
+\paragraph{Résultats observés.}
+HAProxy distribue les requêtes selon une alternance stricte 50\,\% / 50\,\% entre \texttt{app-1} et \texttt{app-2} (compteur \texttt{req\_tot} équilibré). Les clients authentifiés par jeton JWT naviguent et ajoutent des articles au panier sans interruption malgré le changement de serveur à chaque appel API.
+
+\paragraph{Analyse.}
+L'externalisation de l'état d'authentification dans le jeton JWT côté client rend les conteneurs \texttt{app-1} et \texttt{app-2} totalement interchangeables, permettant une montée en charge horizontale immédiate.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{09-round-robin.png}
+    \caption{Validation de la répartition en \textit{round-robin} entre \texttt{app-1} et \texttt{app-2} et compteurs HAProxy.}
+    \label{fig:test_roundrobin}
+\end{figure}
+
+\subsection{Scénario 2 : Panne brutale d'une instance applicative et ré-admission automatique}
+
+\paragraph{Objectif.}
+Mesurer la réactivité des contrôles de santé (\textit{health checks}) et vérifier la transparence pour l'utilisateur lors du crash soudain d'un serveur back-end.
+
+\paragraph{Procédure.}
+\begin{enumerate}
+    \item Arrêt brutal du premier serveur applicatif via \texttt{docker compose kill app-1} pendant l'envoi continu de requêtes client et la validation d'une commande sur la boutique.
+    \item Observation de l'état du \textit{pool} dans HAProxy, puis redémarrage de l'instance défaillante via \texttt{docker compose start app-1}.
+\end{enumerate}
+
+\paragraph{Résultats observés.}
+Dès l'arrêt de \texttt{app-1}, HAProxy détecte l'échec du contrôle \texttt{GET /health/live} après trois sondes infructueuses (\texttt{fall 3}, état \texttt{DOWN} / \texttt{L4TOUT}) et retire le nœud du \textit{pool} (drainage). Grâce à la directive \texttt{option redispatch}, les requêtes en cours sont immédiatement basculées vers \texttt{app-2} : 100\,\% des appels API retournent \texttt{200 OK} et la commande est validée sans erreur côté client. Au redémarrage de \texttt{app-1}, HAProxy valide deux contrôles consécutifs (\texttt{rise 2}) et rétablit automatiquement l'équilibrage entre les deux instances.
+
+\paragraph{Analyse.}
+La combinaison de sondes actives fréquentes (\texttt{inter 2s}, \texttt{fall 3}) et du rejeu de connexion (\texttt{option redispatch}) élimine tout point unique de défaillance au niveau applicatif sans nécessiter d'intervention manuelle.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{11-continuite-app2.png}
+    \caption{Continuité de service sur \texttt{app-2} après arrêt brutal de \texttt{app-1}, puis ré-admission automatique.}
+    \label{fig:test_app_failover}
+\end{figure}
+
+\subsection{Scénario 3 : Panne simultanée des deux instances applicatives}
+
+\paragraph{Objectif.}
+Identifier le comportement et les limites de la couche de répartition de charge en cas de perte totale des serveurs métier.
+
+\paragraph{Procédure.}
+Arrêt simultané des deux conteneurs applicatifs (\texttt{docker compose kill app-1 app-2}), suivi d'une tentative d'appel API sur \texttt{:8080} et d'une inspection de la page de statistiques HAProxy.
+
+\paragraph{Résultats observés.}
+Le \textit{pool} \texttt{app\_servers} passant à zéro instance active, HAProxy rejette proprement les requêtes entrantes avec un code HTTP normalisé \texttt{503 Service Unavailable} et le module de supervision bascule en état d'alerte.
+
+\paragraph{Analyse.}
+Cette expérience confirme qu'un répartiteur de charge protège efficacement contre les pannes unitaires, mais nécessite au moins un nœud sain dans son \textit{pool} pour assurer la continuité de service.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{10-haproxy-panne-totale.png}\\[4pt]
+    \includegraphics[width=0.65\textwidth]{12-503-panne-totale.png}
+    \caption{En haut, état du \textit{pool} HAProxy (\texttt{DOWN}) ; en bas, réponse \texttt{503 Service Unavailable} renvoyée lors d'une panne totale des backends.}
+    \label{fig:test_all_apps_down}
+\end{figure}
+
+\subsection{Scénario 4 : Panne du serveur secondaire (\texttt{db-standby}) et arbitrage Cohérence / Disponibilité}
+
+\paragraph{Objectif.}
+Évaluer le comportement du cluster PostgreSQL configuré en réplication synchrone stricte (\texttt{synchronous\_commit = remote\_apply}) lors de la perte du réplica, puis lors de son retour.
+
+\paragraph{Procédure.}
+Arrêt du conteneur secondaire (\texttt{docker compose stop db-standby}), soumission d'une transaction en écriture sur la boutique, puis redémarrage du nœud (\texttt{docker compose start db-standby}).
+
+\paragraph{Résultats observés.}
+À l'arrêt de \texttt{db-standby}, le primaire suspend initialement la validation des \texttt{COMMIT} faute d'acquittement WAL afin de préserver la garantie $\text{RPO} = 0$. Dès que le superviseur (\texttt{watchdog-docker.mjs}) constate l'absence du réplica, il bascule automatiquement le primaire en mode asynchrone pour débloquer les écritures et maintenir la disponibilité de la boutique. Au redémarrage de \texttt{db-standby}, le flux WAL reprend et le \textit{watchdog} rétablit automatiquement la réplication synchrone.
+
+\paragraph{Analyse.}
+Ce mécanisme illustre concrètement l'arbitrage du théorème CAP : en mode nominal, la cohérence forte ($\text{RPO} = 0$) prime ; en mode dégradé sans réplica, la bascule asynchrone pilotée évite le blocage complet des ventes.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{13-db-standby-arret-retour.png}
+    \caption{Journal de supervision lors de l'arrêt et du retour de \texttt{db-standby} (bascule synchrone/asynchrone automatique).}
+    \label{fig:test_standby_down}
+\end{figure}
+
+\subsection{Scénario 5 : Panne du serveur primaire (\texttt{db-primary}), rejeu de commande et \textit{Switchover}}
+
+\paragraph{Objectif.}
+Vérifier la continuité des lectures et des écritures après la défaillance brutale du primaire, mesurer le temps de reprise ($\text{RTO}$) et prouver la durabilité ainsi que l'idempotence d'une commande soumise pendant l'incident.
+
+\paragraph{Procédure.}
+\begin{enumerate}
+    \item Vérification préalable de l'état de réplication (\texttt{pg\_stat\_replication}) et du compteur initial de commandes ($N = 2$ sur \texttt{db-primary} et \texttt{db-standby}).
+    \item Arrêt brutal du primaire à $t_0$ via \texttt{docker compose stop db-primary}, suivi d'une tentative immédiate de soumission d'une commande depuis la boutique.
+    \item Observation du basculement automatique orchestré par \texttt{watchdog-docker.mjs}, puis rejeu de la même requête de commande (avec la même clé \texttt{idempotency\_key}) à $t_1$.
+    \item Redémarrage de l'ancien primaire (\texttt{docker compose start db-primary}) pour valider la resynchronisation et le retour à l'état nominal (\textit{switchover}).
+\end{enumerate}
+
+\paragraph{Résultats observés.}
+Pendant la courte fenêtre de basculement (entre $t_0$ et $t_1$), l'interface statique reste servie normalement par Nginx, tandis que les requêtes nécessitant un accès base de données échouent temporairement avec un code \texttt{503 Service Unavailable} et le bandeau d'alerte client (\textit{« Base de données indisponible »}).
+
+En quelques secondes, le \textit{watchdog} détecte l'indisponibilité de \texttt{db-primary}, isole l'ancien nœud (\textit{fencing}), promeut \texttt{db-standby} (\texttt{pg\_is\_in\_recovery() = f}) et repointe dynamiquement le frontal TCP HAProxy (\texttt{db\_active/db} sur \texttt{:6432}) via son socket d'administration. Dès $t_1$, le rejeu de la commande est confirmé (\texttt{201 Created}) sans aucun redémarrage des conteneurs \texttt{app-1} et \texttt{app-2}. La table \texttt{orders} contient désormais $N + 1 = 3$ commandes validées, et le $\text{RTO}$ mesuré s'établit entre \textbf{4,76\,s et 8\,s} avec une perte de données nulle ($\text{RPO} = 0$). Au redémarrage de \texttt{db-primary}, celui-ci est automatiquement reconstruit via \texttt{pg\_basebackup}, rattrape le flux WAL (\texttt{lag = 0}) et reprend son rôle de primaire actif.
+
+\paragraph{Analyse.}
+La séparation entre les sondes \path{/health/live} (utilisée par HAProxy pour maintenir \texttt{app-1} et \texttt{app-2} actifs) et \path{/health} (utilisée pour la supervision) évite tout retrait en cascade des serveurs applicatifs durant la coupure SQL. Par ailleurs, l'abstraction offerte par l'endpoint TCP HAProxy (\texttt{lb:6432}) rend le changement de topologie totalement transparent pour la couche métier.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{14-failover-rto-rpo.png}
+    \caption{Exécution automatique du \textit{failover} PostgreSQL ($\text{RTO} \approx 5\text{--}8\text{ s}$, $\text{RPO} = 0$), confirmation de la commande rejouée et contrôle SQL ($N+1$ commandes).}
+    \label{fig:test_db_failover}
+\end{figure}
+
+\subsection{Scénario 6 : Panne simultanée des deux bases de données}
+
+\paragraph{Objectif.}
+Évaluer le comportement global de la plateforme en cas de perte totale de la couche de persistance et vérifier l'absence de promotion erronée.
+
+\paragraph{Procédure.}
+Arrêt simultané des deux nœuds PostgreSQL (\texttt{docker compose stop db-primary db-standby}), consultation de l'interface boutique et de l'endpoint \path{/health}, puis redémarrage du cluster (\texttt{docker compose start db-primary db-standby}).
+
+\paragraph{Résultats observés.}
+Le superviseur (\texttt{watchdog-docker.mjs}) constate qu'aucun réplica sain n'est disponible et s'abstient de toute promotion. Conformément à la séparation \textit{liveness}/\textit{readiness}, les instances \texttt{app-1} et \texttt{app-2} demeurent actives dans HAProxy (\path{GET /health/live} retourne \texttt{200 OK}), tandis que la sonde \path{GET /health} bascule en \texttt{503 Service Unavailable} (\texttt{db.connected = false}). Les opérations nécessitant un accès disque sont rejetées proprement sans corruption et l'interface client affiche automatiquement le bandeau d'alerte. Au redémarrage des deux conteneurs, le \textit{watchdog} rétablit les rôles initiaux et la réplication synchrone ($\text{RPO} = 0$).
+
+\paragraph{Analyse.}
+Le contrôle préalable de disponibilité du réplica avant toute promotion protège le cluster contre les incohérences d'état et garantit l'intégrité des transactions validées avant l'incident.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{16-db-panne-totale.png}\\[4pt]
+    \includegraphics[width=0.62\textwidth]{17-boutique-db-indisponible.png}\\[2pt]
+    \includegraphics[width=0.80\textwidth]{17b-banniere-db-zoom.png}
+    \caption{Comportement de la plateforme lors de l'arrêt simultané de \texttt{db-primary} et \texttt{db-standby} : journal de supervision et sonde \path{/health} en \texttt{503} (haut), boutique avec bandeau d'alerte (milieu) et détail du bandeau (bas).}
+    \label{fig:test_all_dbs_down}
+\end{figure}
+
+\subsection{Scénario 7 : Cohérence transactionnelle, concurrence des stocks et idempotence}
+
+\paragraph{Objectif.}
+Contrôler la protection contre la survente en accès concurrent, la prévention des commandes en double et l'intégrité relationnelle des données après basculement.
+
+\paragraph{Procédure.}
+\begin{enumerate}
+    \item \textbf{Accès concurrents :} envoi simultané de deux requêtes de commande portant sur un article ne disposant que d'une seule unité disponible ($\text{stock} - \text{reserved} = 1$).
+    \item \textbf{Idempotence :} soumission répétée d'une même requête de commande avec une clé \texttt{idempotency\_key} identique.
+    \item \textbf{Audit SQL post-panne :} interrogation directe des tables \texttt{products}, \texttt{orders} et \texttt{order\_items} via \texttt{psql} après les basculements.
+\end{enumerate}
+
+\paragraph{Résultats observés.}
+Une seule des deux commandes concurrentes est acceptée (\texttt{201 Created}), tandis que la seconde est rejetée proprement avec un code \texttt{409 Conflict} (\textit{stock insuffisant}), maintenant le stock disponible à zéro sans jamais devenir négatif. Le rejeu avec la même clé d'idempotence retourne la commande existante sans créer de doublon ni réserver de stock supplémentaire. Enfin, l'audit SQL confirme la stricte cohérence des enregistrements et l'égalité parfaite des données entre le primaire et le réplica.
+
+\paragraph{Analyse.}
+La combinaison du verrouillage pessimiste (\texttt{SELECT ... FOR UPDATE}), de la contrainte SQL \texttt{reserved <= stock} et de la clause \texttt{ON CONFLICT (idempotency\_key) DO NOTHING} déporte la garantie d'intégrité au cœur du moteur transactionnel ACID.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{15-coherence-sql.png}
+    \caption{Contrôle SQL de la cohérence des stocks (\texttt{products}) et des commandes (\texttt{orders}) après basculement.}
+    \label{fig:test_sql_integrity}
+\end{figure}
+
+\subsection{Synthèse des résultats expérimentaux}
+
+Le Tableau~\ref{tab:bilan_tests} récapitule les performances et garanties observées sur l'ensemble de la campagne de validation.
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabularx}{\textwidth}{|p{3.6cm}|p{3.1cm}|p{2.4cm}|>{\raggedright\arraybackslash}X|}
+        \hline
+        \textbf{Scénario testé} & \textbf{Impact utilisateur} & \textbf{Indicateurs} & \textbf{Résultat de validation} \\
+        \hline
+        1. Répartition nominale & Transparent & 50\,\% / 50\,\% & Alternance \textit{round-robin} validée sans perte de session JWT. \\
+        \hline
+        2. Panne d'un backend (\texttt{app-1}) & Transparent & 100\,\% HTTP \texttt{200} & Bascule immédiate sur \texttt{app-2} et ré-admission auto (\texttt{rise 2}). \\
+        \hline
+        3. Panne des 2 backends & Indisponibilité contrôlée & Erreur \texttt{503} & Rejet propre par HAProxy et alerte de supervision. \\
+        \hline
+        4. Panne du réplica (\texttt{db-standby}) & Transparent (après bascule async) & $\text{RPO} = 0$ (nominal) & Passage auto en asynchrone puis retour synchrone au redémarrage. \\
+        \hline
+        5. Panne du primaire (\texttt{db-primary}) & Micro-coupure transitoire & $\text{RTO} \approx 5\text{--}8\text{ s}$ $\text{RPO} = 0$ & Promotion auto du \textit{standby}, repointage HAProxy \texttt{:6432}, commande rejouée ($N+1$) et \textit{switchover}. \\
+        \hline
+        6. Panne des 2 bases (\texttt{primary} + \texttt{standby}) & Alerte UI / Écritures bloquées & HTTP \texttt{503} (\path{/health}) $\text{RPO} = 0$ & Aucune promotion erronée, rejet propre et reprise auto au redémarrage. \\
+        \hline
+        7. Concurrence et doublons & Rejet métier propre & HTTP \texttt{409} / Idempotence & Zéro stock négatif, zéro commande en double, données intègres. \\
+        \hline
+    \end{tabularx}
+    \caption{Bilan récapitulatif des scénarios de validation expérimentale.}
+    \label{tab:bilan_tests}
+\end{table}
+
+% =========================================================================
+% ANALYSE CRITIQUE ET LIMITES
+% =========================================================================
+\section{Analyse critique et limites de l'architecture}
+
+Bien que la plateforme \textit{DEPOT Store} élimine les points uniques de défaillance sur les couches applicative (\texttt{app-1}/\texttt{app-2}) et données (\texttt{db-primary}/\texttt{db-standby}) grâce à une automatisation complète du \textit{failover} et à une réplication synchrone ($\text{RPO} = 0$), l'analyse architecturale met en évidence certaines limites inhérentes à un déploiement mono-hôte de laboratoire. Le Tableau~\ref{tab:limites_architecture} synthétise ces contraintes ainsi que les évolutions envisagées pour un passage en production.
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.4}
+    \begin{tabularx}{\textwidth}{|p{3.4cm}|p{4.3cm}|>{\raggedright\arraybackslash}X|}
+        \hline
+        \textbf{Limite identifiée} & \textbf{Conséquence opérationnelle} & \textbf{Amélioration envisagée} \\
+        \hline
+        Instances uniques de HAProxy et Nginx & Le répartiteur \texttt{lb} et le serveur frontal \texttt{web} constituent encore des points uniques de défaillance en amont. & Déployer deux nœuds HAProxy/Nginx en actif/passif avec adresse IP virtuelle flottante (\textbf{Keepalived / VRRP}). \\
+        \hline
+        Lectures routées uniquement vers le primaire & Le réplica \texttt{db-standby} reste passif en lecture, sous-exploitant ses ressources matérielles. & Séparer les flux SQL lecture/écriture (port dédié \texttt{read-only} dans HAProxy) pour répartir les requêtes \texttt{SELECT}. \\
+        \hline
+        Déploiement sur un seul hôte Docker & Une panne matérielle de la machine hôte entraîne l'arrêt simultané de tous les conteneurs. & Migrer l'orchestration vers un cluster multi-nœuds (\textbf{Kubernetes} ou \textbf{Docker Swarm}) réparti sur plusieurs zones. \\
+        \hline
+        Communications internes en clair (HTTP / TCP) & Le trafic au sein de \texttt{net\_back} et l'exposition locale ne sont pas chiffrés. & Généraliser \textbf{HTTPS/TLS} en frontal et activer le chiffrement SSL pour les connexions PostgreSQL. \\
+        \hline
+        Gestion des secrets par variables d'environnement & Les clés (\texttt{JWT\_SEC}, mots de passe BDD) sont visibles dans la configuration Compose. & Utiliser un gestionnaire dédié (\textbf{Docker Secrets} ou HashiCorp Vault). \\
+        \hline
+    \end{tabularx}
+    \caption{Analyse critique des limites actuelles et pistes d'amélioration.}
+    \label{tab:limites_architecture}
+\end{table}
+
+% =========================================================================
+% CONCLUSION GÉNÉRALE
+% =========================================================================
+\section*{Conclusion générale}
+\addcontentsline{toc}{section}{Conclusion générale}
+
+Ce projet nous a permis de concevoir, déployer et valider une plateforme de commerce en ligne distribuée répondant aux exigences de haute disponibilité et d'intégrité des données propres aux systèmes critiques. En découplant l'architecture en plusieurs couches isolées sous Docker --- frontal web Nginx, répartiteur de charge HAProxy, instances applicatives Node.js sans état et cluster PostgreSQL en réplication synchrone --- nous avons éliminé les points uniques de défaillance au niveau des couches métier et données.
+
+Les campagnes de tests expérimentaux ont démontré l'efficacité des mécanismes mis en œuvre : la répartition de charge absorbe la perte d'un serveur applicatif sans interruption perceptible, tandis que l'automatisation du basculement (\textit{failover} et \textit{switchover}) assure une reprise rapide de la base de données ($\text{RTO}$ inférieur à 10 secondes) sans aucune perte de transaction ($\text{RPO} = 0$). Parallèlement, l'association des transactions ACID, du verrouillage pessimiste (\texttt{SELECT ... FOR UPDATE}) et des clés d'idempotence garantit une cohérence stricte des stocks et des commandes face aux accès concurrents, y compris lors du rejeu d'une requête pendant un basculement.
+
+Au-delà des résultats techniques, cette réalisation a mis en évidence les compromis fondamentaux des systèmes distribués entre cohérence stricte, disponibilité et complexité opérationnelle. Les perspectives dégagées lors de l'analyse critique --- redondance des répartiteurs via Keepalived/VRRP, séparation des flux SQL lecture/écriture, déploiement multi-nœuds sous Kubernetes et chiffrement TLS généralisé --- constituent les prochaines étapes naturelles pour porter cette architecture vers un environnement de production à grande échelle.
+\end{document}

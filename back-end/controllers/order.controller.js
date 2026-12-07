@@ -13,10 +13,10 @@ const createOrder = async (req, res) => {
       userId: req.body.userId,
       products: req.body.products || [],
       address: req.body.address,
-      status: req.body.status,
+      // Une commande COD démarre toujours en attente : le statut est piloté
+      // uniquement par l'admin (et le paiement par le flux Stripe dédié).
+      status: "pending",
       paymentMethod: req.body.paymentMethod,
-      paymentId: req.body.paymentId,
-      paidAt: req.body.paidAt,
       idempotencyKey: req.body.idempotencyKey,
     });
 
@@ -60,14 +60,76 @@ const createOrder = async (req, res) => {
   }
 };
 
+// Cycle de vie simplifié côté admin (le paiement est tracé séparément).
+const ADMIN_STATUSES = ["pending", "delivered", "cancelled"];
+
 // update
 const updateOrder = async (req, res) => {
   try {
+    if (
+      req.body.status !== undefined &&
+      !ADMIN_STATUSES.includes(req.body.status)
+    ) {
+      return res.status(400).json({
+        error:
+          "Statut invalide. Valeurs autorisées : pending, delivered, cancelled.",
+      });
+    }
     const updatedOrder = await orders.update(req.params.id, req.body);
     if (!updatedOrder) return res.status(404).json("Order not found!");
     res.status(200).json(updatedOrder);
   } catch (err) {
-    res.status(500).json(err);
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+};
+
+// Un client peut annuler sa propre commande tant qu'elle n'est pas en cours
+// de préparation. L'annulation libère la réservation de stock.
+const CANCELABLE_STATUSES = ["pending", "paid"];
+
+const cancelOrder = async (req, res) => {
+  try {
+    const order = await orders.findById(req.params.id);
+    if (!order) return res.status(404).json({ error: "Order not found!" });
+
+    const isOwner = String(order.userId) === String(req.user.id);
+    if (!isOwner && !req.user.isAdmin) {
+      return res
+        .status(403)
+        .json({ error: "Vous ne pouvez pas annuler cette commande." });
+    }
+
+    // Rejeu : la commande est déjà annulée, on renvoie son état.
+    if (order.status === "cancelled") return res.status(200).json(order);
+
+    if (!CANCELABLE_STATUSES.includes(order.status)) {
+      return res.status(409).json({
+        error:
+          "Cette commande ne peut plus être annulée (déjà en préparation ou expédiée).",
+      });
+    }
+
+    // Commande déjà payée par carte : remboursement automatique avant
+    // d'annuler. Si Stripe refuse, on ne libère pas le stock.
+    if (order.paidAt && order.paymentMethod === "stripe" && order.paymentId) {
+      try {
+        const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+        await stripe.refunds.create({ payment_intent: order.paymentId });
+      } catch (stripeErr) {
+        console.error("Refund error:", stripeErr);
+        return res.status(502).json({
+          error:
+            "Le remboursement a échoué. Veuillez contacter le support pour annuler cette commande.",
+        });
+      }
+    }
+
+    const updatedOrder = await orders.update(order._id, {
+      status: "cancelled",
+    });
+    res.status(200).json(updatedOrder);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message });
   }
 };
 
@@ -148,6 +210,7 @@ const downloadInvoice = async (req, res) => {
 module.exports = {
   createOrder,
   updateOrder,
+  cancelOrder,
   deleteOrder,
   getUserOrders,
   getAllOrders,

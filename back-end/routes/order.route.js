@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   createOrder,
   updateOrder,
+  cancelOrder,
   deleteOrder,
   getUserOrders,
   getAllOrders,
@@ -14,7 +15,10 @@ const { verifyToken, verifyTokenAndAuthorization, verifyTokenAndAdmin } = requir
 // create
 router.post("/", verifyToken, createOrder);
 
-// update
+// annulation par le client (propriétaire uniquement, vérifié dans le contrôleur)
+router.put("/:id/cancel", verifyToken, cancelOrder);
+
+// update (admin)
 router.put("/:id", verifyTokenAndAdmin, updateOrder);
 
 router.delete("/:id", verifyTokenAndAdmin, deleteOrder);

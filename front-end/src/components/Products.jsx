@@ -5,6 +5,7 @@ import { publicRequest } from "../api/axios";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { AuthContext } from "../context/AuthContext";
+import { isSoldOut } from "../utils/stock";
 
 const Products = ({ category, sort }) => {
   const [products, setProducts] = useState([]);
@@ -14,6 +15,7 @@ const Products = ({ category, sort }) => {
   const { user, openAuthModal } = useContext(AuthContext);
 
   const handleAddToCart = (product) => {
+    if (isSoldOut(product)) return;
     if (!user) {
       openAuthModal();
       return;
@@ -102,7 +104,7 @@ const Products = ({ category, sort }) => {
                   />
                 </Link>
 
-                {item.inStock === false && (
+                {isSoldOut(item) && (
                   <span className="absolute top-4 left-4 bg-gray-800 text-white text-[10px] px-2 py-1 font-bold tracking-widest uppercase">
                     Sold Out
                   </span>
@@ -128,13 +130,18 @@ const Products = ({ category, sort }) => {
                     ${item.price}
                   </span>
                 </div>
-                <button
-                  onClick={() => handleAddToCart(item)}
-                  disabled={!item.inStock}
-                  className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[10px] font-bold tracking-[0.2em] border-b-2 border-black pb-1 hover:text-gray-500 hover:border-gray-500 Catamaran disabled:cursor-not-allowed"
-                >
-                  ADD TO CART
-                </button>
+                {isSoldOut(item) ? (
+                  <span className="mt-4 text-[10px] font-bold tracking-[0.2em] text-gray-400 Catamaran uppercase">
+                    Out of stock
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => handleAddToCart(item)}
+                    className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[10px] font-bold tracking-[0.2em] border-b-2 border-black pb-1 hover:text-gray-500 hover:border-gray-500 Catamaran"
+                  >
+                    ADD TO CART
+                  </button>
+                )}
               </div>
             </div>
           ))}

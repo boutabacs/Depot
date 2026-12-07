@@ -14,6 +14,8 @@ const COLS = `
   price,
   in_stock    AS "inStock",
   stock,
+  reserved,
+  GREATEST(stock - reserved, 0) AS available,
   created_at  AS "createdAt",
   updated_at  AS "updatedAt"
 `;
@@ -29,18 +31,35 @@ function pickFields(data = {}) {
     color: "color",
     price: "price",
     inStock: "in_stock",
-    stock: "stock",
   };
   const cols = [];
   const values = [];
-  let i = 1;
+
   for (const [key, col] of Object.entries(map)) {
     if (data[key] !== undefined) {
       cols.push(col);
       values.push(data[key]);
     }
   }
-  return { cols, values, startIndex: i };
+
+  // Quantité physique : entier >= 0 (jamais de stock négatif).
+  if (data.stock !== undefined) {
+    const stock = Math.trunc(Number(data.stock));
+    if (!Number.isFinite(stock) || stock < 0) {
+      throw Object.assign(new Error("La quantité en stock doit être un entier positif ou nul."), {
+        statusCode: 400,
+      });
+    }
+    cols.push("stock");
+    values.push(stock);
+    // Si la disponibilité n'est pas envoyée explicitement, on la dérive du stock.
+    if (data.inStock === undefined) {
+      cols.push("in_stock");
+      values.push(stock > 0);
+    }
+  }
+
+  return { cols, values, startIndex: 1 };
 }
 
 async function createProduct(data) {
@@ -57,6 +76,19 @@ async function createProduct(data) {
 async function updateProduct(id, data) {
   const { cols, values } = pickFields(data);
   if (cols.length === 0) return findProductById(id);
+
+  // Le stock physique ne peut pas descendre sous les unités déjà réservées.
+  if (data.stock !== undefined) {
+    const current = await findProductById(id);
+    if (current && Number(data.stock) < current.reserved) {
+      throw Object.assign(
+        new Error(
+          `Le stock (${data.stock}) ne peut pas être inférieur aux ${current.reserved} unité(s) réservée(s) par des commandes en cours.`,
+        ),
+        { statusCode: 409 },
+      );
+    }
+  }
 
   const sets = cols.map((col, idx) => `${col} = $${idx + 1}`);
   sets.push(`updated_at = now()`);

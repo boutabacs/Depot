@@ -1,0 +1,35 @@
+PS> docker compose stop db-standby
+ Container depot-db-standby-1 Stopped
+
+PS> Start-Sleep 10   # le watchdog detecte l absence du standby
+PS> docker compose exec -T db-primary psql -U postgres -d depot -tAc "SHOW synchronous_standby_names;"
+   (vide)   <- aucun standby : ecritures NON bloquees (mode ASYNCHRONE)
+PS> docker compose exec -T db-primary psql -U postgres -d depot -tAc "SHOW synchronous_commit;"
+on
+
+--- Journal du watchdog (extrait) ---
+[09:00:24] [wd] mode replication -> ASYNCHRONE (aucun standby en streaming)
+[09:00:24] [wd] db-standby absent -> reconstruction automatique en standby
+=== REJOIN : reconstruction d'un noeud comme standby ===
+[rejoin] primaire courant=db-primary  a reconstruire=db-standby
+[rejoin] redemarrage de db-standby en standby
+[rejoin] OK : db-standby est de nouveau en standby.
+[rejoin] Reactivez la replication synchrone si besoin :
+   node infra/scripts/failover-docker.mjs sync
+[09:00:33] [wd] mode replication -> SYNCHRONE (RPO = 0)
+
+PS> node infra/scripts/failover-docker.mjs status
+[fo] db-primary  role=primary
+[fo] db-standby  role=standby
+PS> docker compose exec -T db-primary psql -U postgres -d depot -c "SHOW synchronous_standby_names;"
+ synchronous_standby_names 
+---------------------------
+ ANY 1 (depot_standby)
+(1 row)
+
+PS> docker compose exec -T db-primary psql -U postgres -d depot -c "SELECT application_name, state, sync_state FROM pg_stat_replication;"
+ application_name |   state   | sync_state 
+------------------+-----------+------------
+ depot_standby    | streaming | quorum
+(1 row)
+

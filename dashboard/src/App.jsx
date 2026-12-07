@@ -11,9 +11,9 @@ import Dashboard from "./pages/admin/Dashboard";
 import AdminProducts from "./pages/admin/AdminProducts";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminUsers from "./pages/admin/AdminUsers";
-import AdminContacts from "./pages/admin/AdminContacts";
 import AdminSettings from "./pages/admin/AdminSettings";
 import Login from "./pages/admin/Login";
+import ServiceStatusBanner from "./components/ServiceStatusBanner";
 
 const App = () => {
   const [user, setUser] = useState(JSON.parse(localStorage.getItem("user")));
@@ -49,6 +49,7 @@ const App = () => {
 
   return (
     <Router>
+      <ServiceStatusBanner />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route
@@ -59,7 +60,6 @@ const App = () => {
           <Route path="products" element={<AdminProducts />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="users" element={<AdminUsers />} />
-          <Route path="contacts" element={<AdminContacts />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Routes>

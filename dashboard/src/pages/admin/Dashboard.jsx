@@ -30,15 +30,20 @@ const Dashboard = () => {
           : [];
         const users = Array.isArray(usersRes.data) ? usersRes.data : [];
 
+        // Les commandes annulées ne génèrent pas de chiffre d'affaires.
         const totalRevenue = orders.reduce(
-          (acc, order) => acc + (order.amount || 0),
+          (acc, order) =>
+            acc + (order.status === "cancelled" ? 0 : order.amount || 0),
           0,
         );
+
+        // Les comptes administrateurs ne sont pas comptés comme clients.
+        const customerCount = users.filter((u) => !u.isAdmin).length;
 
         setStatsData({
           products: products.length,
           orders: orders.length,
-          users: users.length,
+          users: customerCount,
           revenue: totalRevenue.toFixed(2),
         });
 
@@ -156,7 +161,11 @@ const Dashboard = () => {
                           className={`px-2 py-1 text-xs font-semibold rounded-full ${
                             order.status === "delivered"
                               ? "bg-green-100 text-green-700"
-                              : "bg-blue-100 text-blue-700"
+                              : order.status === "cancelled"
+                                ? "bg-red-100 text-red-700"
+                                : order.status === "pending"
+                                  ? "bg-yellow-100 text-yellow-700"
+                                  : "bg-blue-100 text-blue-700"
                           }`}
                         >
                           {order.status}

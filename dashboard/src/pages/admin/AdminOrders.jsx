@@ -2,6 +2,10 @@ import React, { useState, useEffect } from "react";
 import { BiSearch, BiFilterAlt, BiShow } from "react-icons/bi";
 import { userRequest } from "../../api/axios";
 
+// Cycle de vie simplifié : le paiement est tracé séparément
+// (colonne Payment / paid_at), pas via le statut de commande.
+const ORDER_STATUSES = ["pending", "delivered", "cancelled"];
+
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
   const [filteredOrders, setFilteredOrders] = useState([]);
@@ -94,6 +98,10 @@ const AdminOrders = () => {
       setOrders(orders.map((o) => (o._id === orderId ? res.data : o)));
     } catch (err) {
       console.error("Error updating order status:", err);
+      alert(
+        err.response?.data?.error ||
+          "Impossible de mettre à jour le statut de la commande.",
+      );
     }
   };
 
@@ -113,8 +121,6 @@ const AdminOrders = () => {
             >
               <option value="all">All Status</option>
               <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="shipped">Shipped</option>
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
             </select>
@@ -234,9 +240,14 @@ const AdminOrders = () => {
                                   : "bg-blue-100 text-blue-700 hover:bg-blue-200"
                           }`}
                         >
+                          {/* Statuts historiques (paid/processing/shipped) :
+                              affichés pour ne pas mentir, mais non sélectionnables. */}
+                          {!ORDER_STATUSES.includes(order.status) && (
+                            <option value={order.status} disabled>
+                              {order.status}
+                            </option>
+                          )}
                           <option value="pending">pending</option>
-                          <option value="processing">processing</option>
-                          <option value="shipped">shipped</option>
                           <option value="delivered">delivered</option>
                           <option value="cancelled">cancelled</option>
                         </select>

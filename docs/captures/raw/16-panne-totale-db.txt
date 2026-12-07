@@ -1,0 +1,38 @@
+PS> docker compose stop db-primary db-standby
+ Container depot-db-primary-1  Stopped
+ Container depot-db-standby-1  Stopped
+PS> Start-Sleep 20   # plus aucune base joignable
+PS> curl.exe -i http://localhost:8080/health
+HTTP/1.1 503 Service Unavailable
+x-powered-by: Express
+access-control-allow-origin: *
+content-type: application/json; charset=utf-8
+content-length: 170
+etag: W/"aa-gnb0zwI0YqhKLNDH2TkPk1NYL54"
+date: Mon, 07 Dec 2026 08:03:42 GMT
+keep-alive: timeout=5
+
+{"status":"degraded","instanceId":"app-1","port":5000,"uptimeSeconds":264,"version":"1.0.0","timestamp":"2026-12-07T08:03:42.000Z","db":{"connected":false,"latencyMs":3}}
+--- Journal du watchdog ---
+[09:03:31] [wd] db-primary=down  db-standby=down  :: aucun noeud actif (site = base indisponible)
+PS> docker compose start db-primary
+ Container depot-db-primary-1 Started
+PS> Start-Sleep 25   # reprise + reconstruction auto du standby
+PS> curl.exe http://localhost:8080/health
+{"status":"ok","instanceId":"app-1","port":5000,"uptimeSeconds":299,"version":"1.0.0","timestamp":"2026-12-07T08:04:16.777Z","db":{"connected":true,"latencyMs":10}}
+
+--- Journal du watchdog (reprise) ---
+[09:03:52] [wd] db-standby absent -> reconstruction automatique en standby
+=== REJOIN : reconstruction d'un noeud comme standby ===
+[rejoin] primaire courant=db-primary  a reconstruire=db-standby
+[rejoin] pg_basebackup depuis db-primary -> volume depot_db-standby-data
+[standby] attente du primaire db-primary:5432 ...
+[standby] pg_basebackup depuis db-primary:5432 (slot=depot_standby)
+[standby] base backup termine.
+[standby] mode --init-only : sortie sans demarrer PostgreSQL.
+[rejoin] redemarrage de db-standby en standby
+[rejoin] OK : db-standby est de nouveau en standby.
+[rejoin] Reactivez la replication synchrone si besoin :
+   node infra/scripts/failover-docker.mjs sync
+[09:04:00] [wd] mode replication -> SYNCHRONE (RPO = 0)
+[09:04:00] [wd] db-primary=primary  db-standby=standby  :: nominal (db-primary = primaire)

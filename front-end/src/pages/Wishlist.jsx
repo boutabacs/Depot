@@ -1,17 +1,49 @@
-import React, { useContext } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Footer from "../components/Footer";
+import { publicRequest } from "../api/axios";
 import { WishlistContext } from "../context/WishlistContext";
 import { CartContext } from "../context/CartContext";
 import { AuthContext } from "../context/AuthContext";
+import { isSoldOut } from "../utils/stock";
 import { BiX } from "react-icons/bi";
 
 const Wishlist = () => {
   const { wishlist, removeFromWishlist } = useContext(WishlistContext);
   const { addToCart } = useContext(CartContext);
   const { user, openAuthModal } = useContext(AuthContext);
+  const [liveStock, setLiveStock] = useState({});
+
+  // La wishlist est stockée en localStorage : on recharge la disponibilité
+  // réelle pour ne pas proposer l'ajout d'un produit passé en rupture.
+  useEffect(() => {
+    let cancelled = false;
+    const loadAvailability = async () => {
+      try {
+        const res = await publicRequest.get("/product");
+        if (cancelled) return;
+        const map = {};
+        (Array.isArray(res.data) ? res.data : []).forEach((p) => {
+          map[p._id] = { available: p.available, inStock: p.inStock };
+        });
+        setLiveStock(map);
+      } catch (err) {
+        console.error("Error fetching availability:", err);
+      }
+    };
+    loadAvailability();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const withLiveStock = (item) => ({
+    ...item,
+    ...(liveStock[item._id] || {}),
+  });
 
   const handleAddToCart = (item) => {
+    if (isSoldOut(item)) return;
     if (!user) {
       openAuthModal();
       return;
@@ -69,7 +101,10 @@ const Wishlist = () => {
               </tr>
             </thead> */}
             <tbody>
-              {wishlist.map((item) => (
+              {wishlist.map((item) => {
+                const live = withLiveStock(item);
+                const soldOut = isSoldOut(live);
+                return (
                 <tr key={item._id} className="border-b border-gray-100 ">
                   <td className="py-8 px-10 w-10">
                     <button
@@ -104,19 +139,21 @@ const Wishlist = () => {
                   </td>
                   <td className="py-8 px-4 text-center">
                     <span className="text-gray-400 text-[11px] font-medium tracking-widest italic">
-                      {item.inStock ? "In stock" : "Out of stock"}
+                      {soldOut ? "Out of stock" : "In stock"}
                     </span>
                   </td>
                   <td className="py-8 pr-20 text-right">
                     <button
-                      onClick={() => handleAddToCart(item)}
-                      className="text-[11px] font-bold tracking-[0.2em] uppercase hover:text-gray-500 transition-colors border-b border-black pb-1 cursor-pointer"
+                      onClick={() => handleAddToCart(live)}
+                      disabled={soldOut}
+                      className="text-[11px] font-bold tracking-[0.2em] uppercase hover:text-gray-500 transition-colors border-b border-black pb-1 cursor-pointer disabled:text-gray-300 disabled:border-gray-300 disabled:cursor-not-allowed"
                     >
-                      Add to cart
+                      {soldOut ? "Out of stock" : "Add to cart"}
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

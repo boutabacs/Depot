@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect } from "react";
+import { getAvailable } from "../utils/stock";
 
 export const CartContext = createContext();
 
@@ -13,16 +14,29 @@ export const CartProvider = ({ children }) => {
   }, [cartItems]);
 
   const addToCart = (product, quantity = 1) => {
+    const available = getAvailable(product);
+    // Produit en rupture : on n'ajoute rien au panier.
+    if (available !== undefined && available <= 0) return;
+
     setCartItems((prevItems) => {
+      const cap = (qty) =>
+        available !== undefined ? Math.min(qty, available) : qty;
+
       const isProductInCart = prevItems.find((item) => item._id === product._id);
       if (isProductInCart) {
+        const nextQuantity = cap(isProductInCart.quantity + quantity);
+        // Déjà au maximum disponible : aucun changement.
+        if (nextQuantity <= isProductInCart.quantity) return prevItems;
         return prevItems.map((item) =>
           item._id === product._id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: nextQuantity }
             : item
         );
       }
-      return [...prevItems, { ...product, quantity }];
+
+      const initialQuantity = cap(quantity);
+      if (initialQuantity <= 0) return prevItems;
+      return [...prevItems, { ...product, quantity: initialQuantity }];
     });
   };
 

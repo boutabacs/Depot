@@ -1,12 +1,26 @@
 const products = require("../db/products");
 
 // create
+// Remonte une erreur lisible pour les violations de contraintes de stock.
+const sendProductError = (res, err) => {
+  if (err.statusCode) {
+    return res.status(err.statusCode).json({ error: err.message });
+  }
+  if (err.code === "23514") {
+    return res.status(409).json({
+      error:
+        "Stock invalide : il ne peut pas être négatif ni inférieur aux quantités déjà réservées.",
+    });
+  }
+  res.status(500).json(err);
+};
+
 const createProduct = async (req, res) => {
   try {
     const savedProduct = await products.createProduct(req.body);
     res.status(200).json(savedProduct);
   } catch (err) {
-    res.status(500).json(err);
+    sendProductError(res, err);
   }
 };
 
@@ -17,7 +31,7 @@ const updateProduct = async (req, res) => {
     if (!updatedProduct) return res.status(404).json("Product not found!");
     res.status(200).json(updatedProduct);
   } catch (err) {
-    res.status(500).json(err);
+    sendProductError(res, err);
   }
 };
 
