@@ -13,3 +13,7 @@ infra/bin/
 back-end/.env
 .env
 .env.local
+
+
+
+/docs
